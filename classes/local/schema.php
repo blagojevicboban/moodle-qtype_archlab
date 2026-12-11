@@ -24,6 +24,8 @@
 
 namespace qtype_archlab\local;
 
+use qtype_archlab\local\engine\catalog;
+
 /**
  * Twin of filter_archlab/schema: the same checks and error codes, tested with the same vectors.
  *
@@ -42,6 +44,9 @@ class schema {
 
     /** Assembly modes of the build module. */
     public const BUILD_MODES = ['guided', 'free'];
+
+    /** The tools of the build module and the inputs each of them takes. */
+    public const BUILD_TOOLS = ['assemble' => ['case', 'stock'], 'ports' => ['devices']];
 
     /** The number tools and the inputs each of them takes. */
     public const NUMBER_TOOLS = [
@@ -159,14 +164,22 @@ class schema {
         }
         if (($data['scene'] ?? null) instanceof \stdClass) {
             $scene = (array) $data['scene'];
-            if (!self::only_keys($scene, ['case', 'stock'])) {
-                $errors[] = 'scene';
-            }
-            if (!self::is_id($scene['case'] ?? null)) {
-                $errors[] = 'case';
-            }
-            if (!self::is_id_list($scene['stock'] ?? null, 1, 64)) {
-                $errors[] = 'stock';
+            $tool = array_key_exists('tool', $scene) ? $scene['tool'] : 'assemble';
+            if (!is_string($tool) || !array_key_exists($tool, self::BUILD_TOOLS)) {
+                $errors[] = 'tool';
+            } else {
+                if (!self::only_keys($scene, array_merge(['tool'], self::BUILD_TOOLS[$tool]))) {
+                    $errors[] = 'scene';
+                }
+                if ($tool === 'assemble' && !self::is_id($scene['case'] ?? null)) {
+                    $errors[] = 'case';
+                }
+                if ($tool === 'assemble' && !self::is_id_list($scene['stock'] ?? null, 1, 64)) {
+                    $errors[] = 'stock';
+                }
+                if ($tool === 'ports' && !self::is_device_list($scene['devices'] ?? null)) {
+                    $errors[] = 'devices';
+                }
             }
         }
         if (($data['spec'] ?? null) instanceof \stdClass) {
@@ -187,6 +200,17 @@ class schema {
             self::optional($constraints, 'mode', fn($v) => in_array($v, self::BUILD_MODES, true), 'mode', $errors);
             self::optional($constraints, 'stepOrder', fn($v) => is_bool($v), 'steporder', $errors);
         }
+    }
+
+    /**
+     * Whether a value is a list of different devices of the cabling exercise.
+     *
+     * @param mixed $value
+     * @return bool
+     */
+    private static function is_device_list($value): bool {
+        return self::is_id_list($value, 1, 10) && count(array_unique($value)) === count($value)
+            && !array_diff($value, array_keys(catalog::get()['devices']));
     }
 
     /**

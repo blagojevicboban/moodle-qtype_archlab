@@ -3,7 +3,7 @@
 Quiz questions about computer systems, checked on the server by running the same engine as
 [filter_archlab](https://github.com/blagojevicboban/moodle-filter_archlab) in PHP.
 
-**Status: 0.3.0 alpha.** Three checks:
+**Status: 0.4.0 alpha.** Four checks:
 
 - `convert`: conversion between the bases 2, 8, 10 and 16; a signed number to two's complement and back; addition and
   subtraction in a width of 2 to 32 bits, optionally with the carry and overflow flags as parts of the mark. The teacher
@@ -12,6 +12,10 @@ Quiz questions about computer systems, checked on the server by running the same
   on every test and compares the screen, registers or memory; each test is a part of the mark.
 - `irq_trace`: the student puts the steps of an interrupt in order and says which program counter, flags and stack
   pointer the handler finds.
+
+- `build`: the student assembles a computer in the drawing of the case; the server replays it and judges the required
+  parts, compatibility, the customer's requirements, the budget and the order. The teacher chooses the case, the parts
+  and the requirements; the form refuses requirements that no computer from those parts can meet.
 
 Needs `filter_archlab`. Moodle 4.5 to 5.3, 64-bit PHP 8.2 or later. Put the plugin in `question/type/archlab`.
 

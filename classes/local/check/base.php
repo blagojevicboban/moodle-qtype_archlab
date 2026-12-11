@@ -33,7 +33,7 @@ namespace qtype_archlab\local\check;
  */
 abstract class base {
     /** The kinds of check. */
-    public const TYPES = ['convert', 'cpu_run', 'irq_trace'];
+    public const TYPES = ['convert', 'cpu_run', 'irq_trace', 'build'];
 
     /** Longest short answer in characters. */
     protected const MAX_ANSWER = 100;

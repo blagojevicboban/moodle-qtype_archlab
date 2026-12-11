@@ -23,7 +23,7 @@
  */
 
 /**
- * Test questions: an addition with overflow, a program and an interrupt.
+ * Test questions: an addition with overflow, a program, an interrupt and a computer.
  *
  * @package    qtype_archlab
  * @category   test
@@ -37,7 +37,7 @@ class qtype_archlab_test_helper extends question_test_helper {
      * @return string[]
      */
     public function get_test_questions() {
-        return ['overflow', 'program', 'interrupt'];
+        return ['overflow', 'program', 'interrupt', 'assembly'];
     }
 
     /**
@@ -97,6 +97,26 @@ class qtype_archlab_test_helper extends question_test_helper {
     }
 
     /**
+     * Form data of an assembly question: an office computer.
+     *
+     * @return stdClass
+     */
+    public function get_archlab_question_form_data_assembly() {
+        $form = $this->form('Office computer', 'Assemble a computer for office work.', 3);
+        $form->checktype = 'build';
+        $form->checkcase = 'atx_mid';
+        $form->checkstock = implode("\r\n", ['board_atx_s1_d5', 'cpu_s1_6c', 'cooler_s1_tower', 'ram_d5_16', 'ram_d5_16',
+            'ssd_m2_512', 'psu_550', 'gpu_pcie_8g']);
+        $form->checkpurpose = 'office';
+        $form->checkbudget = '900';
+        $form->checkmusthavewifi = 1;
+        $form->checkportshdmi = 1;
+        $form->checkassembly = 'guided';
+        $form->checksteporder = 1;
+        return $form;
+    }
+
+    /**
      * The fields every form has.
      *
      * @param string $name
@@ -144,6 +164,17 @@ class qtype_archlab_test_helper extends question_test_helper {
         $class = \qtype_archlab\local\check\irq_trace::class;
         $config = $class::config_from_form((array) $this->get_archlab_question_form_data_interrupt());
         return $this->question('Interrupt', 'What happens when the button is pressed?', 4, 'irq_trace', $config);
+    }
+
+    /**
+     * An assembly question.
+     *
+     * @return qtype_archlab_question
+     */
+    public function make_archlab_question_assembly() {
+        $class = \qtype_archlab\local\check\build::class;
+        $config = $class::config_from_form((array) $this->get_archlab_question_form_data_assembly());
+        return $this->question('Office computer', 'Assemble a computer for office work.', 3, 'build', $config);
     }
 
     /**

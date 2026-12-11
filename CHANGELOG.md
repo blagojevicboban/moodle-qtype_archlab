@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0 (2026-12-11)
+
+The `build` check: the student assembles a computer and the server replays and judges it. The form refuses requirements
+that cannot be met with the chosen parts.
+
 ## 0.3.0 (2026-12-11)
 
 Two checks: `cpu_run`, a program the student writes, run on the teacher's tests and compared with a model

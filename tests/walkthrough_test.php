@@ -101,6 +101,47 @@ final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
     }
 
     /**
+     * What was put in is replayed on the server; a missing cable loses only its part of the mark.
+     */
+    public function test_assembly_attempt(): void {
+        $question = \test_question_maker::make_question('archlab', 'assembly');
+        $right = $question->get_correct_response();
+        $this->assertStringStartsWith('standoffs@standoffs,', $right['assembly']);
+        $this->start_attempt_at_question($question, 'deferredfeedback', 3);
+        $html = $this->quba->render_question($this->slot, $this->displayoptions);
+        $this->assertStringContainsString('data-region="workspace"', $html);
+
+        // Without the front panel: the ten other required things of the fifteen parts of the mark.
+        $this->process_submission(['assembly' => str_replace(',cable_front@front', '', $right['assembly'])]);
+        $this->finish();
+        $this->check_current_mark(3.0 * 10 / 15);
+        $this->assertSame([1.0, \question_state::$gradedright], $question->grade_response($right));
+        $this->assertSame([0.0, \question_state::$gradedwrong], $question->grade_response(['assembly' => 'nonsense']));
+        $this->assertStringContainsString(get_string('supply_paste', 'filter_archlab'), $question->summarise_response($right));
+    }
+
+    /**
+     * The editing form of an assembly question: unknown parts, a wrong amount and requirements nobody can meet.
+     */
+    public function test_assembly_form_errors(): void {
+        $data = (array) (new \qtype_archlab_test_helper())->get_archlab_question_form_data_assembly();
+        $class = local\check\build::class;
+        $this->assertSame([], $class::form_errors($data));
+        $config = $class::config_from_form($data);
+        $this->assertSame([], local\schema::validate(json_decode(json_encode($config))));
+        $this->assertSame($config, $class::config_from_form($class::form_from_config($config)));
+        $this->assertSame(90000, $config['spec']['budgetMinor']);
+        $this->assertSame(90050, $class::config_from_form(['checkbudget' => '900,5'] + $data)['spec']['budgetMinor']);
+
+        $bad = ['checkstock' => 'toaster', 'checkbudget' => 'cheap'];
+        foreach ($bad as $field => $value) {
+            $this->assertArrayHasKey($field, $class::form_errors([$field => $value] + $data));
+        }
+        $this->assertArrayHasKey('checkstock', $class::form_errors(['checkbudget' => '100'] + $data));
+        $this->assertArrayHasKey('checkstock', $class::form_errors(['checkstock' => ''] + $data));
+    }
+
+    /**
      * The editing form refuses what cannot be graded and keeps what it stored.
      */
     public function test_form_errors(): void {
@@ -138,7 +179,7 @@ final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
         $this->setAdminUser();
         $generator = $this->getDataGenerator()->get_plugin_generator('core_question');
         $category = $generator->create_question_category();
-        foreach (['program' => 'cpu_run', 'interrupt' => 'irq_trace'] as $name => $type) {
+        foreach (['program' => 'cpu_run', 'interrupt' => 'irq_trace', 'assembly' => 'build'] as $name => $type) {
             $saved = $generator->create_question('archlab', $name, ['category' => $category->id]);
             $loaded = \question_bank::load_question($saved->id);
             $this->assertSame($type, $loaded->checktype);
