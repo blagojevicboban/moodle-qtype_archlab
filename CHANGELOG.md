@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.0 (2026-12-11)
+
+Checks `schedule`, `paging` (page replacement, translation, cache) and `fs_perm`, with PHP twins of the engines tested
+against the same vectors as JavaScript.
+
 ## 0.5.0 (2026-12-11)
 
 Two checks: `bios_state` (the saved settings against the goals) and `fault_id` (the diagnosed part and the number of

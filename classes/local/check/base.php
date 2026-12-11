@@ -33,7 +33,8 @@ namespace qtype_archlab\local\check;
  */
 abstract class base {
     /** The kinds of check. */
-    public const TYPES = ['convert', 'cpu_run', 'irq_trace', 'build', 'bios_state', 'fault_id'];
+    public const TYPES = ['convert', 'cpu_run', 'irq_trace', 'build', 'bios_state', 'fault_id', 'schedule', 'paging',
+        'fs_perm'];
 
     /** Longest short answer in characters. */
     protected const MAX_ANSWER = 100;
@@ -205,6 +206,21 @@ abstract class base {
      */
     protected function row(string $id, string $label, string $control): string {
         return \html_writer::div(\html_writer::label($label, $id, false, ['class' => 'me-2']) . $control, 'mb-2');
+    }
+
+    /**
+     * A simple table of text cells; the caller has already escaped them.
+     *
+     * @param string[] $head
+     * @param array $rows
+     * @return string
+     */
+    protected function table(array $head, array $rows): string {
+        $table = new \html_table();
+        $table->head = $head;
+        $table->data = $rows;
+        $table->attributes['class'] = 'table table-sm w-auto';
+        return \html_writer::table($table);
     }
 
     /**

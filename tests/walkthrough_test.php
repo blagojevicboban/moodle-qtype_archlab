@@ -238,6 +238,53 @@ final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
     }
 
     /**
+     * The three operating system checks: the right answer, a partly right one, a wrong one, and what the forms refuse.
+     */
+    public function test_operating_system_checks(): void {
+        $question = \test_question_maker::make_question('archlab', 'schedule');
+        $this->assertSame([1.0, \question_state::$gradedright], $question->grade_response($question->get_correct_response()));
+        $right = $question->get_correct_response();
+        $partial = ['wait' => '999'] + $right;
+        $this->assertSame([2 / 3, \question_state::$gradedpartial], $question->grade_response($partial));
+        $this->assertFalse($question->is_complete_response(['order' => '', 'wait' => '', 'turn' => '']));
+
+        $question = \test_question_maker::make_question('archlab', 'paging');
+        $this->assertSame(['faults' => '12', 'frames' => '1,0,7'], $question->get_correct_response());
+        $half = $question->grade_response(['faults' => '12', 'frames' => '0,1,7']);
+        $this->assertSame([0.5, \question_state::$gradedpartial], $half);
+
+        $question = \test_question_maker::make_question('archlab', 'permission');
+        $this->assertSame(['mode' => '660', 'access' => 'yes'], $question->get_correct_response());
+        $this->assertSame([0.5, \question_state::$gradedpartial], $question->grade_response(['mode' => '0660', 'access' => 'no']));
+
+        // The controls show the statement and the fields to answer.
+        foreach (['schedule' => 'p3', 'paging' => '7 0 1', 'permission' => '/srv/a.txt'] as $name => $text) {
+            $q = \test_question_maker::make_question('archlab', $name);
+            $this->start_attempt_at_question($q, 'deferredfeedback', 1);
+            $html = $this->quba->render_question($this->slot, $this->displayoptions);
+            $this->assertStringContainsString($text, $html, $name);
+            $this->assertStringContainsString('<input', $html, $name);
+        }
+
+        $helper = new \qtype_archlab_test_helper();
+        $class = local\check\schedule::class;
+        $data = (array) $helper->get_archlab_question_form_data_schedule();
+        $this->assertSame([], $class::form_errors($data));
+        $this->assertArrayHasKey('schedprocs', $class::form_errors(['schedprocs' => "p1 0 x"] + $data));
+        $this->assertArrayHasKey('schedprocs', $class::form_errors(['schedprocs' => "p1 0 3\np1 1 2"] + $data));
+        $class = local\check\paging::class;
+        $data = (array) $helper->get_archlab_question_form_data_paging();
+        $this->assertSame([], $class::form_errors($data));
+        $this->assertArrayHasKey('pagelist', $class::form_errors(['pageframes' => '0'] + $data));
+        $class = local\check\fs_perm::class;
+        $data = (array) $helper->get_archlab_question_form_data_permission();
+        $this->assertSame([], $class::form_errors($data));
+        $this->assertArrayHasKey('fspath', $class::form_errors(['fspath' => '/nope'] + $data));
+        $this->assertArrayHasKey('fsuser', $class::form_errors(['fsuser' => 'zed'] + $data));
+        $this->assertArrayHasKey('fsnodes', $class::form_errors(['fsops' => 'chmod /srv/a.txt 9'] + $data));
+    }
+
+    /**
      * A saved program question is loaded and graded as it was written.
      */
     public function test_save_program_and_interrupt(): void {
@@ -246,7 +293,8 @@ final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
         $generator = $this->getDataGenerator()->get_plugin_generator('core_question');
         $category = $generator->create_question_category();
         $types = ['program' => 'cpu_run', 'interrupt' => 'irq_trace', 'assembly' => 'build', 'bios' => 'bios_state',
-            'fault' => 'fault_id'];
+            'fault' => 'fault_id', 'schedule' => 'schedule', 'paging' => 'paging',
+            'permission' => 'fs_perm'];
         foreach ($types as $name => $type) {
             $saved = $generator->create_question('archlab', $name, ['category' => $category->id]);
             $loaded = \question_bank::load_question($saved->id);

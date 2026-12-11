@@ -37,7 +37,7 @@ class qtype_archlab_test_helper extends question_test_helper {
      * @return string[]
      */
     public function get_test_questions() {
-        return ['overflow', 'program', 'interrupt', 'assembly', 'bios', 'fault'];
+        return ['overflow', 'program', 'interrupt', 'assembly', 'bios', 'fault', 'schedule', 'paging', 'permission'];
     }
 
     /**
@@ -152,6 +152,57 @@ class qtype_archlab_test_helper extends question_test_helper {
     }
 
     /**
+     * Form data of a scheduling question: round robin of three processes.
+     *
+     * @return stdClass
+     */
+    public function get_archlab_question_form_data_schedule() {
+        $form = $this->form('Round robin', 'Schedule the processes.', 3);
+        $form->checktype = 'schedule';
+        $form->schedalgo = 'rr';
+        $form->schedquantum = '4';
+        $form->schedprocs = "p1 0 24\r\np2 0 3\r\np3 0 3";
+        $form->schedaskorder = 1;
+        $form->schedaskwait = 1;
+        $form->schedaskturn = 1;
+        return $form;
+    }
+
+    /**
+     * Form data of a memory question: page replacement with three frames.
+     *
+     * @return stdClass
+     */
+    public function get_archlab_question_form_data_paging() {
+        $form = $this->form('Page replacement', 'Count the page faults.', 2);
+        $form->checktype = 'paging';
+        $form->pagetool = 'paging';
+        $form->pagealgo = 'lru';
+        $form->pageframes = '3';
+        $form->pagelist = '7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1';
+        return $form;
+    }
+
+    /**
+     * Form data of a permissions question: chmod and who may write.
+     *
+     * @return stdClass
+     */
+    public function get_archlab_question_form_data_permission() {
+        $form = $this->form('chmod', 'What is the mode afterwards?', 2);
+        $form->checktype = 'fs_perm';
+        $form->fsnodes = "/srv/a.txt f ana staff 640";
+        $form->fsusers = "marko: staff";
+        $form->fsops = "chmod /srv/a.txt g+w";
+        $form->fspath = '/srv/a.txt';
+        $form->fsaskmode = 1;
+        $form->fsaskaccess = 1;
+        $form->fsuser = 'marko';
+        $form->fsaccess = 'w';
+        return $form;
+    }
+
+    /**
      * The fields every form has.
      *
      * @param string $name
@@ -232,6 +283,39 @@ class qtype_archlab_test_helper extends question_test_helper {
         $class = \qtype_archlab\local\check\fault_id::class;
         $config = $class::config_from_form((array) $this->get_archlab_question_form_data_fault());
         return $this->question('No picture', 'Find the bad part.', 2, 'fault_id', $config);
+    }
+
+    /**
+     * A scheduling question.
+     *
+     * @return qtype_archlab_question
+     */
+    public function make_archlab_question_schedule() {
+        $class = \qtype_archlab\local\check\schedule::class;
+        $config = $class::config_from_form((array) $this->get_archlab_question_form_data_schedule());
+        return $this->question('Round robin', 'Schedule the processes.', 3, 'schedule', $config);
+    }
+
+    /**
+     * A page replacement question.
+     *
+     * @return qtype_archlab_question
+     */
+    public function make_archlab_question_paging() {
+        $class = \qtype_archlab\local\check\paging::class;
+        $config = $class::config_from_form((array) $this->get_archlab_question_form_data_paging());
+        return $this->question('Page replacement', 'Count the page faults.', 2, 'paging', $config);
+    }
+
+    /**
+     * A permissions question.
+     *
+     * @return qtype_archlab_question
+     */
+    public function make_archlab_question_permission() {
+        $class = \qtype_archlab\local\check\fs_perm::class;
+        $config = $class::config_from_form((array) $this->get_archlab_question_form_data_permission());
+        return $this->question('chmod', 'What is the mode afterwards?', 2, 'fs_perm', $config);
     }
 
     /**
