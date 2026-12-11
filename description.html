@@ -1,14 +1,35 @@
 <div>
   <p><strong>ArchLab question type</strong></p>
-  <p><em>Questions about computer systems checked on the server.</em></p>
+  <p><em>Quiz questions graded by running the simulation again.</em></p>
   <div>
     <a href="https://moodle.org" target="_blank" rel="noreferrer noopener"><img src="https://img.shields.io/badge/Moodle-4.5%20to%205.3-orange.svg" alt="Moodle 4.5 to 5.3"></a>
     <a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noreferrer noopener"><img src="https://img.shields.io/badge/License-GPL%20v3-blue.svg" alt="License GPL v3"></a>
   </div>
   <hr>
-  <p><strong>Status</strong></p>
-  <p>Version 0.4 grades number conversions and arithmetic, programs for the ARC-8 processor, the mechanism of interrupts and the assembly of a computer. Needs the ArchLab filter.</p>
+  <p><strong>What it does</strong></p>
   <ul>
-    <li><strong>Translatable:</strong> English and Serbian (Latin and Cyrillic) strings.</li>
+    <li><strong>Ten checks:</strong> convert, cpu_run, irq_trace, schedule, paging, build, fault_id, bios_state, machine_state, fs_perm.</li>
+    <li><strong>Server grading:</strong> a PHP twin of the engine runs the same cases as the browser and judges the result or the final state, never text or pictures.</li>
+    <li>Backup and restore, privacy provider.</li>
+  </ul>
+  <p>Needs the ArchLab filter and the ArchLab editor button (tiny_archlab).</p>
+  <p><strong>What's new in 1.0.0</strong></p>
+  <ul>
+    <li>First stable release; PHP and JavaScript engines agree on every shared test case.</li>
+  </ul>
+  <p><strong>The ArchLab plugins</strong></p>
+  <ul>
+    <li><strong>ArchLab (filter):</strong> the simulations and the 52 ready exercises.</li>
+    <li><strong>ArchLab editor button (TinyMCE):</strong> inserts exercises into any text.</li>
+    <li><strong>ArchLab question type:</strong> quiz questions graded on the server.</li>
+  </ul>
+  <p><strong>Requirements</strong></p>
+  <ul>
+    <li>Moodle 4.5 to 5.3, PHP 8.2 or later.</li>
+    <li>Translatable: English and Serbian (Latin and Cyrillic) strings.</li>
+  </ul>
+  <p><strong>Links</strong></p>
+  <ul>
+    <li><a href="https://github.com/blagojevicboban/moodle-qtype_archlab" target="_blank" rel="noreferrer noopener">Source code and issues on GitHub</a></li>
   </ul>
 </div>

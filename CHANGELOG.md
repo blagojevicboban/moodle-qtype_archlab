@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.0 (2026-12-13)
+
+First stable release, in step with filter_archlab 1.0.0. All ten checks have a PHP twin that passes the same JSON cases as the JavaScript engine.
+
 ## 0.8.0 (2026-12-11)
 
 The `build` and `machine_state` checks can ask for an explanation, which the teacher reads (it is not marked
