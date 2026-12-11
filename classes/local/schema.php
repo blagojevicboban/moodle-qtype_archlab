@@ -1,0 +1,253 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+/**
+ * The archlab-v1 scenario format.
+ *
+ * @package    qtype_archlab
+ * @copyright  2026 Boban Blagojević
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+namespace qtype_archlab\local;
+
+/**
+ * Twin of filter_archlab/schema: the same checks and error codes, tested with the same vectors.
+ *
+ * Objects are decoded as stdClass and lists as arrays, so that the two are told apart as in JavaScript.
+ *
+ * @package    qtype_archlab
+ * @copyright  2026 Boban Blagojević
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+class schema {
+    /** Name of the format. */
+    public const SCHEMA = 'archlab-v1';
+
+    /** Modules a scenario can use. */
+    public const MODULES = ['numbers', 'cpu', 'memory', 'build', 'bios', 'processes', 'files', 'install'];
+
+    /** Assembly modes of the build module. */
+    public const BUILD_MODES = ['guided', 'free'];
+
+    /** Largest serialized scenario in bytes. */
+    public const MAX_BYTES = 262144;
+
+    /** Deepest allowed nesting of objects and arrays. */
+    public const MAX_DEPTH = 32;
+
+    /**
+     * Decode and validate a serialized scenario.
+     *
+     * @param string $raw JSON
+     * @return array with the keys config (stdClass or null) and errors (string[])
+     */
+    public static function parse(string $raw): array {
+        if (strlen($raw) > self::MAX_BYTES) {
+            return ['config' => null, 'errors' => ['too_large']];
+        }
+        $config = json_decode($raw);
+        if (json_last_error() !== JSON_ERROR_NONE) {
+            $code = json_last_error() === JSON_ERROR_DEPTH ? 'too_deep' : 'json';
+            return ['config' => null, 'errors' => [$code]];
+        }
+        $errors = self::validate($config);
+        return ['config' => $errors ? null : $config, 'errors' => $errors];
+    }
+
+    /**
+     * Validate a decoded scenario.
+     *
+     * @param mixed $config
+     * @return string[] error codes, empty when valid
+     */
+    public static function validate($config): array {
+        if (!($config instanceof \stdClass)) {
+            return ['not_object'];
+        }
+        if (self::too_deep($config, self::MAX_DEPTH)) {
+            return ['too_deep'];
+        }
+        $data = (array) $config;
+        $errors = [];
+        if (($data['schema'] ?? null) !== self::SCHEMA) {
+            $errors[] = 'schema';
+        }
+        if (!in_array($data['module'] ?? null, self::MODULES, true)) {
+            $errors[] = 'module';
+        }
+        if (!self::only_keys($data, ['schema', 'module', 'preset', 'meta', 'scene', 'spec', 'constraints'])) {
+            $errors[] = 'unknown_key';
+        }
+        self::optional($data, 'preset', fn($v) => is_string($v) && preg_match('/^[a-z0-9-]{1,64}\z/', $v), 'preset', $errors);
+        if (array_key_exists('meta', $data)) {
+            $meta = $data['meta'];
+            if (!($meta instanceof \stdClass) || !self::only_keys((array) $meta, ['title', 'seed'])) {
+                $errors[] = 'meta';
+            }
+            if ($meta instanceof \stdClass) {
+                $title = fn($v) => is_string($v) && \core_text::strlen($v) <= 200;
+                self::optional((array) $meta, 'title', $title, 'title', $errors);
+                self::optional((array) $meta, 'seed', fn($v) => self::is_u32($v), 'seed', $errors);
+            }
+        }
+        foreach (['scene', 'spec', 'constraints'] as $key) {
+            self::optional($data, $key, fn($v) => $v instanceof \stdClass, $key, $errors);
+        }
+        if (($data['module'] ?? null) === 'build') {
+            self::validate_build($data, $errors);
+        }
+        return $errors;
+    }
+
+    /**
+     * The checks of the build module. A scene, spec or constraints of the wrong type is already reported.
+     *
+     * @param array $data
+     * @param string[] $errors
+     */
+    private static function validate_build(array $data, array &$errors): void {
+        if (!array_key_exists('scene', $data)) {
+            $errors[] = 'scene';
+        }
+        if (($data['scene'] ?? null) instanceof \stdClass) {
+            $scene = (array) $data['scene'];
+            if (!self::only_keys($scene, ['case', 'stock'])) {
+                $errors[] = 'scene';
+            }
+            if (!self::is_id($scene['case'] ?? null)) {
+                $errors[] = 'case';
+            }
+            if (!self::is_id_list($scene['stock'] ?? null, 1, 64)) {
+                $errors[] = 'stock';
+            }
+        }
+        if (($data['spec'] ?? null) instanceof \stdClass) {
+            $spec = (array) $data['spec'];
+            if (!self::only_keys($spec, ['purpose', 'budgetMinor', 'mustHave', 'ports'])) {
+                $errors[] = 'spec';
+            }
+            self::optional($spec, 'purpose', fn($v) => self::is_id($v), 'purpose', $errors);
+            self::optional($spec, 'budgetMinor', fn($v) => self::is_u32($v), 'budget', $errors);
+            self::optional($spec, 'mustHave', fn($v) => self::is_id_list($v, 0, 32), 'musthave', $errors);
+            self::optional($spec, 'ports', fn($v) => self::is_id_list($v, 0, 32), 'ports', $errors);
+        }
+        if (($data['constraints'] ?? null) instanceof \stdClass) {
+            $constraints = (array) $data['constraints'];
+            if (!self::only_keys($constraints, ['mode', 'stepOrder'])) {
+                $errors[] = 'constraints';
+            }
+            self::optional($constraints, 'mode', fn($v) => in_array($v, self::BUILD_MODES, true), 'mode', $errors);
+            self::optional($constraints, 'stepOrder', fn($v) => is_bool($v), 'steporder', $errors);
+        }
+    }
+
+    /**
+     * Whether a value nests deeper than the limit.
+     *
+     * @param mixed $value
+     * @param int $left levels still allowed
+     * @return bool
+     */
+    private static function too_deep($value, int $left): bool {
+        if (!is_array($value) && !($value instanceof \stdClass)) {
+            return false;
+        }
+        if ($left === 0) {
+            return true;
+        }
+        foreach ((array) $value as $child) {
+            if (self::too_deep($child, $left - 1)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Check one optional field.
+     *
+     * @param array $data
+     * @param string $key
+     * @param callable $test
+     * @param string $code
+     * @param string[] $errors
+     */
+    private static function optional(array $data, string $key, callable $test, string $code, array &$errors): void {
+        if (array_key_exists($key, $data) && !$test($data[$key])) {
+            $errors[] = $code;
+        }
+    }
+
+    /**
+     * Whether an object has no other keys than the allowed ones.
+     *
+     * @param array $data
+     * @param string[] $keys
+     * @return bool
+     */
+    private static function only_keys(array $data, array $keys): bool {
+        foreach (array_keys($data) as $key) {
+            if (!in_array((string) $key, $keys, true)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * A whole number from 0 to 2^32 - 1; as in JavaScript, 7.0 is the whole number 7.
+     *
+     * @param mixed $value
+     * @return bool
+     */
+    private static function is_u32($value): bool {
+        if (!is_int($value) && !(is_float($value) && floor($value) === $value)) {
+            return false;
+        }
+        return $value >= 0 && $value <= engine\u32::MAX;
+    }
+
+    /**
+     * An identifier of a part, case, port or purpose.
+     *
+     * @param mixed $value
+     * @return bool
+     */
+    private static function is_id($value): bool {
+        return is_string($value) && preg_match('/^[a-z0-9_]{1,64}\z/', $value) === 1;
+    }
+
+    /**
+     * A list of identifiers.
+     *
+     * @param mixed $value
+     * @param int $min
+     * @param int $max
+     * @return bool
+     */
+    private static function is_id_list($value, int $min, int $max): bool {
+        if (!is_array($value) || count($value) < $min || count($value) > $max) {
+            return false;
+        }
+        foreach ($value as $item) {
+            if (!self::is_id($item)) {
+                return false;
+            }
+        }
+        return true;
+    }
+}
