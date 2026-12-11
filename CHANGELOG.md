@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0 (2026-12-11)
+
+Two checks: `cpu_run`, a program the student writes, run on the teacher's tests and compared with a model
+solution, and `irq_trace`, the order of the steps of an interrupt and what is saved on the stack. The form now asks
+the kind of check first.
+
 ## 0.2.0 (2026-12-11)
 
 The first check, `convert`: base conversion, two's complement both ways, addition and subtraction with carry and

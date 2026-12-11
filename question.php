@@ -26,7 +26,7 @@ defined('MOODLE_INTERNAL') || die();
 
 require_once($CFG->dirroot . '/question/type/questionbase.php');
 
-use qtype_archlab\local\engine\convert;
+use qtype_archlab\local\check\base;
 
 /**
  * An ArchLab question: the server computes the expected result and compares the values.
@@ -53,12 +53,12 @@ class qtype_archlab_question extends question_graded_automatically {
     }
 
     /**
-     * The names of the response variables.
+     * The kind of check with this definition.
      *
-     * @return string[]
+     * @return base
      */
-    public function response_names(): array {
-        return convert::asks_flags($this->definition()) ? ['answer', 'carry', 'overflow'] : ['answer'];
+    public function check(): base {
+        return base::create((string) $this->checktype, $this->definition());
     }
 
     /**
@@ -67,19 +67,22 @@ class qtype_archlab_question extends question_graded_automatically {
      * @return array
      */
     public function get_expected_data(): array {
-        return array_fill_keys($this->response_names(), PARAM_RAW_TRIMMED);
+        return $this->check()->expected_data();
     }
 
     /**
-     * One response variable as text.
+     * Every response variable as text.
      *
      * @param array $response
-     * @param string $name
-     * @return string
+     * @return string[]
      */
-    private function part(array $response, string $name): string {
-        $value = $response[$name] ?? '';
-        return is_string($value) || is_int($value) ? trim((string) $value) : '';
+    public function parts(array $response): array {
+        $parts = [];
+        foreach (array_keys($this->get_expected_data()) as $name) {
+            $value = $response[$name] ?? '';
+            $parts[$name] = is_string($value) || is_int($value) ? trim((string) $value) : '';
+        }
+        return $parts;
     }
 
     /**
@@ -89,9 +92,9 @@ class qtype_archlab_question extends question_graded_automatically {
      * @return bool
      */
     public function is_complete_response(array $response): bool {
-        foreach ($this->response_names() as $name) {
-            $text = $this->part($response, $name);
-            if ($text === '' || strlen($text) > 100) {
+        $check = $this->check();
+        foreach ($this->parts($response) as $name => $text) {
+            if (!$check->is_answered($name, $text)) {
                 return false;
             }
         }
@@ -105,12 +108,7 @@ class qtype_archlab_question extends question_graded_automatically {
      * @return bool
      */
     public function is_gradable_response(array $response): bool {
-        foreach ($this->response_names() as $name) {
-            if ($this->part($response, $name) !== '') {
-                return true;
-            }
-        }
-        return false;
+        return implode('', $this->parts($response)) !== '';
     }
 
     /**
@@ -131,7 +129,7 @@ class qtype_archlab_question extends question_graded_automatically {
      * @return bool
      */
     public function is_same_response(array $prevresponse, array $newresponse): bool {
-        foreach ($this->response_names() as $name) {
+        foreach (array_keys($this->get_expected_data()) as $name) {
             if (!question_utils::arrays_same_at_key_missing_is_blank($prevresponse, $newresponse, $name)) {
                 return false;
             }
@@ -146,15 +144,7 @@ class qtype_archlab_question extends question_graded_automatically {
      * @return string|null
      */
     public function summarise_response(array $response) {
-        if (!$this->is_gradable_response($response)) {
-            return null;
-        }
-        $parts = [];
-        foreach ($this->response_names() as $name) {
-            $text = $this->part($response, $name);
-            $parts[] = $name === 'answer' ? $text : get_string($name, 'qtype_archlab') . ': ' . $text;
-        }
-        return implode('; ', $parts);
+        return $this->is_gradable_response($response) ? $this->check()->summarise($this->parts($response)) : null;
     }
 
     /**
@@ -163,7 +153,7 @@ class qtype_archlab_question extends question_graded_automatically {
      * @return array
      */
     public function get_correct_response(): array {
-        return convert::model_answer($this->definition());
+        return $this->check()->model_answer();
     }
 
     /**
@@ -173,11 +163,7 @@ class qtype_archlab_question extends question_graded_automatically {
      * @return array [fraction, question_state]
      */
     public function grade_response(array $response): array {
-        $parts = [];
-        foreach ($this->response_names() as $name) {
-            $parts[$name] = $this->part($response, $name);
-        }
-        $result = convert::check($this->definition(), $parts);
+        $result = $this->check()->grade($this->parts($response));
         $fraction = (float) $result['right'] / $result['total'];
         return [$fraction, question_state::graded_state_for_fraction($fraction)];
     }

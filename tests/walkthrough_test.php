@@ -60,6 +60,97 @@ final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
     }
 
     /**
+     * A program is run on every test; each test passed gives its part of the mark.
+     */
+    public function test_program_attempt(): void {
+        $question = \test_question_maker::make_question('archlab', 'program');
+        $this->start_attempt_at_question($question, 'deferredfeedback', 2);
+        $this->assertStringContainsString('<textarea', $this->quba->render_question($this->slot, $this->displayoptions));
+
+        // Right for 2 + 3 only.
+        $this->process_submission(['program' => "LDA #5\nOUT 2\nHLT"]);
+        $this->finish();
+        $this->check_current_mark(1.0);
+        $html = $this->quba->render_question($this->slot, $this->displayoptions);
+        $this->assertStringContainsString(
+            get_string('testspassed', 'qtype_archlab', (object) ['right' => 1, 'total' => 2]),
+            $html
+        );
+        $this->assertSame([1.0, \question_state::$gradedright], $question->grade_response($question->get_correct_response()));
+        $this->assertSame([0.0, \question_state::$gradedwrong], $question->grade_response(['program' => 'NOPE']));
+        $this->assertFalse($question->is_complete_response(['program' => str_repeat('x', 4001)]));
+    }
+
+    /**
+     * The order of the steps and the three values of the stack are four parts of the mark.
+     */
+    public function test_interrupt_attempt(): void {
+        $question = \test_question_maker::make_question('archlab', 'interrupt');
+        $right = $question->get_correct_response();
+        $this->assertSame('finish', $right['step1']);
+        $this->assertSame('resume', $right['step9']);
+        $this->start_attempt_at_question($question, 'deferredfeedback', 4);
+        $html = $this->quba->render_question($this->slot, $this->displayoptions);
+        $this->assertStringContainsString(get_string('eventbutton', 'qtype_archlab', 3), $html);
+        $this->assertStringContainsString(get_string('irq_save_pc', 'filter_archlab'), $html);
+
+        $this->process_submission(['step1' => 'resume', 'step9' => 'finish'] + $right);
+        $this->finish();
+        $this->check_current_mark(3.0);
+        $this->assertSame([1.0, \question_state::$gradedright], $question->grade_response($right));
+    }
+
+    /**
+     * The editing form refuses what cannot be graded and keeps what it stored.
+     */
+    public function test_form_errors(): void {
+        $helper = new \qtype_archlab_test_helper();
+        foreach (['overflow' => 'convert', 'program' => 'cpu_run', 'interrupt' => 'irq_trace'] as $name => $type) {
+            $data = (array) $helper->{'get_archlab_question_form_data_' . $name}();
+            $check = local\check\base::create($type);
+            $class = get_class($check);
+            $this->assertSame([], $class::form_errors($data), $name);
+            $config = $class::config_from_form($data);
+            $this->assertSame($config, $class::config_from_form($class::form_from_config($config)), $name);
+        }
+
+        $program = (array) $helper->get_archlab_question_form_data_program();
+        $bad = ['checksolution' => 'w: JMP w', 'checktests' => '300=1', 'checkwatchmemory' => 'x', 'checkmaxsteps' => '0'];
+        foreach ($bad as $field => $value) {
+            $errors = local\check\cpu_run::form_errors([$field => $value] + $program);
+            $this->assertArrayHasKey($field, $errors);
+        }
+        $this->assertArrayHasKey('checkwatchoutput', local\check\cpu_run::form_errors(['checkwatchoutput' => 0] + $program));
+        $this->assertArrayHasKey('checkmaxbytes', local\check\cpu_run::form_errors(['checkmaxbytes' => '3'] + $program));
+
+        $interrupt = (array) $helper->get_archlab_question_form_data_interrupt();
+        foreach (['checkprogram' => 'HLT', 'checkevents' => 'key', 'checktimer' => '300'] as $field => $value) {
+            $errors = local\check\irq_trace::form_errors([$field => $value] + $interrupt);
+            $this->assertArrayHasKey($field, $errors);
+        }
+    }
+
+    /**
+     * A saved program question is loaded and graded as it was written.
+     */
+    public function test_save_program_and_interrupt(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $generator = $this->getDataGenerator()->get_plugin_generator('core_question');
+        $category = $generator->create_question_category();
+        foreach (['program' => 'cpu_run', 'interrupt' => 'irq_trace'] as $name => $type) {
+            $saved = $generator->create_question('archlab', $name, ['category' => $category->id]);
+            $loaded = \question_bank::load_question($saved->id);
+            $this->assertSame($type, $loaded->checktype);
+            $this->assertSame([1.0, \question_state::$gradedright], $loaded->grade_response($loaded->get_correct_response()));
+            $data = \question_bank::load_question_data($saved->id);
+            $this->assertNotEmpty(\question_bank::get_qtype('archlab')->get_possible_responses($data));
+            $xml = (new \qformat_xml())->writequestion($data);
+            $this->assertStringContainsString('<checktype>' . $type . '</checktype>', $xml);
+        }
+    }
+
+    /**
      * The form fields are stored as one definition, which the XML export carries.
      */
     public function test_save_and_export(): void {

@@ -53,6 +53,17 @@ class schema {
         'units' => ['value', 'unit', 'to'],
     ];
 
+    /** The tools of the processor module and the inputs each of them takes. */
+    public const CPU_TOOLS = [
+        'run' => ['program', 'timer', 'events'],
+        'irq' => ['program', 'timer', 'events'],
+        'transfer' => ['bytes', 'period', 'isr', 'setup'],
+    ];
+
+    /** Smallest and largest value of the numbers of the processor module, in the order of the checks. */
+    private const CPU_LIMITS = ['timer' => [0, 255], 'bytes' => [1, 64], 'period' => [1, 1000], 'isr' => [1, 100],
+        'setup' => [0, 100]];
+
     /** The order in which the inputs are checked. */
     private const NUMBER_FIELDS = ['value', 'a', 'b', 'from', 'to', 'base', 'width', 'op', 'text', 'unit'];
 
@@ -130,6 +141,8 @@ class schema {
             self::validate_build($data, $errors);
         } else if (($data['module'] ?? null) === 'numbers') {
             self::validate_numbers($data, $errors);
+        } else if (($data['module'] ?? null) === 'cpu') {
+            self::validate_cpu($data, $errors);
         }
         return $errors;
     }
@@ -215,6 +228,64 @@ class schema {
             }
             self::optional($constraints, 'practice', fn($v) => is_bool($v), 'practice', $errors);
         }
+    }
+
+    /**
+     * The checks of the processor module. A scene or constraints of the wrong type is already reported.
+     *
+     * @param array $data
+     * @param string[] $errors
+     */
+    private static function validate_cpu(array $data, array &$errors): void {
+        if (($data['scene'] ?? null) instanceof \stdClass) {
+            $scene = (array) $data['scene'];
+            $tool = array_key_exists('tool', $scene) ? $scene['tool'] : 'run';
+            if (!is_string($tool) || !array_key_exists($tool, self::CPU_TOOLS)) {
+                $errors[] = 'tool';
+            } else {
+                $inputs = self::CPU_TOOLS[$tool];
+                if (!self::only_keys($scene, array_merge(['tool'], $inputs))) {
+                    $errors[] = 'scene';
+                }
+                if (in_array('program', $inputs, true)) {
+                    $program = fn($v) => is_string($v) && \core_text::strlen($v) <= engine\asm::MAX_SOURCE;
+                    self::optional($scene, 'program', $program, 'program', $errors);
+                    $events = fn($v) => is_array($v) && count($v) <= 64
+                        && count(array_filter($v, fn($event) => self::is_event($event))) === count($v);
+                    self::optional($scene, 'events', $events, 'events', $errors);
+                }
+                foreach (self::CPU_LIMITS as $name => [$min, $max]) {
+                    if (in_array($name, $inputs, true)) {
+                        $test = fn($v) => self::is_u32($v) && $v >= $min && $v <= $max;
+                        self::optional($scene, $name, $test, $name, $errors);
+                    }
+                }
+            }
+        }
+        if (($data['constraints'] ?? null) instanceof \stdClass) {
+            $constraints = (array) $data['constraints'];
+            if (!self::only_keys($constraints, ['practice'])) {
+                $errors[] = 'constraints';
+            }
+            self::optional($constraints, 'practice', fn($v) => is_bool($v), 'practice', $errors);
+        }
+    }
+
+    /**
+     * Whether a value is an event of a device.
+     *
+     * @param mixed $event
+     * @return bool
+     */
+    private static function is_event($event): bool {
+        if (!($event instanceof \stdClass)) {
+            return false;
+        }
+        $data = (array) $event;
+        $device = $data['device'] ?? null;
+        $value = $data['value'] ?? null;
+        return self::only_keys($data, ['at', 'device', 'value']) && self::is_u32($data['at'] ?? null) && $data['at'] <= 100000
+            && ($device === 'button' || ($device === 'key' && self::is_u32($value) && $value <= 255));
     }
 
     /**

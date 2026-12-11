@@ -22,10 +22,10 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-use qtype_archlab\local\engine\convert;
+use qtype_archlab\local\check\base;
 
 /**
- * ArchLab question editing form: what is checked and the given numbers. The server computes the answer.
+ * ArchLab question editing form: the kind of check and its fields. The server computes the answer.
  *
  * @package    qtype_archlab
  * @copyright  2026 Boban Blagojević
@@ -38,30 +38,19 @@ class qtype_archlab_edit_form extends question_edit_form {
      * @param MoodleQuickForm $mform
      */
     protected function definition_inner($mform) {
-        $mform->addElement('header', 'convertheader', get_string('convertheader', 'qtype_archlab'));
-        $modes = [];
-        foreach (convert::MODES as $mode) {
-            $modes[$mode] = get_string('mode_' . $mode, 'qtype_archlab');
+        $mform->addElement('header', 'checkheader', get_string('checkheader', 'qtype_archlab'));
+        $mform->setExpanded('checkheader');
+        $types = [];
+        foreach (base::TYPES as $type) {
+            $types[$type] = get_string('type_' . $type, 'qtype_archlab');
         }
-        $bases = array_combine(convert::BASES, convert::BASES);
-        $mform->addElement('select', 'checkmode', get_string('checkmode', 'qtype_archlab'), $modes);
-        $mform->addElement('text', 'checkvalue', get_string('checkvalue', 'qtype_archlab'), ['size' => 36]);
-        $mform->setType('checkvalue', PARAM_RAW_TRIMMED);
-        $mform->addElement('text', 'checkvalue2', get_string('checkvalue2', 'qtype_archlab'), ['size' => 36]);
-        $mform->setType('checkvalue2', PARAM_RAW_TRIMMED);
-        $mform->addElement('select', 'checkfrom', get_string('checkfrom', 'qtype_archlab'), $bases);
-        $mform->setDefault('checkfrom', 10);
-        $mform->addElement('select', 'checkto', get_string('checkto', 'qtype_archlab'), $bases);
-        $mform->setDefault('checkto', 2);
-        $mform->addElement('text', 'checkwidth', get_string('checkwidth', 'qtype_archlab'), ['size' => 4]);
-        $mform->setType('checkwidth', PARAM_RAW_TRIMMED);
-        $mform->setDefault('checkwidth', 8);
-        $mform->addElement('advcheckbox', 'checkflags', get_string('checkflags', 'qtype_archlab'));
-        $mform->hideIf('checkvalue2', 'checkmode', 'in', ['base', 'twos', 'signed']);
-        $mform->hideIf('checkflags', 'checkmode', 'in', ['base', 'twos', 'signed']);
-        $mform->hideIf('checkwidth', 'checkmode', 'eq', 'base');
-        $mform->hideIf('checkfrom', 'checkmode', 'eq', 'twos');
-        $mform->hideIf('checkto', 'checkmode', 'eq', 'signed');
+        $mform->addElement('select', 'checktype', get_string('checktype', 'qtype_archlab'), $types);
+        foreach (base::TYPES as $type) {
+            $class = get_class(base::create($type));
+            foreach ($class::add_elements($mform) as $name) {
+                $mform->hideIf($name, 'checktype', 'neq', $type);
+            }
+        }
     }
 
     /**
@@ -73,11 +62,11 @@ class qtype_archlab_edit_form extends question_edit_form {
     protected function data_preprocessing($question) {
         $question = parent::data_preprocessing($question);
         if (isset($question->options->config)) {
+            $question->checktype = $question->options->checktype;
+            $class = get_class(base::create($question->checktype));
             $config = json_decode($question->options->config, true) ?: [];
-            foreach (['mode', 'value', 'value2', 'from', 'to', 'width', 'flags'] as $key) {
-                if (isset($config[$key])) {
-                    $question->{'check' . $key} = $config[$key];
-                }
+            foreach ($class::form_from_config($config) as $name => $value) {
+                $question->$name = $value;
             }
         }
         return $question;
@@ -91,12 +80,8 @@ class qtype_archlab_edit_form extends question_edit_form {
      * @return array errors by field
      */
     public function validation($fromform, $files) {
-        $errors = parent::validation($fromform, $files);
-        foreach (convert::solve(qtype_archlab::convert_from_form($fromform))['errors'] as $code) {
-            $field = $code === 'mode' ? 'checkmode' : 'check' . $code;
-            $errors[$field] = get_string($code === 'mode' ? 'required' : 'error_' . $code, $code === 'mode' ? '' : 'qtype_archlab');
-        }
-        return $errors;
+        $class = get_class(base::create($fromform['checktype'] ?? 'convert'));
+        return parent::validation($fromform, $files) + $class::form_errors($fromform);
     }
 
     /**

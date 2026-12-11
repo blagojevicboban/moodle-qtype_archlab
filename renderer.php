@@ -40,32 +40,8 @@ class qtype_archlab_renderer extends qtype_renderer {
     public function formulation_and_controls(question_attempt $qa, question_display_options $options): string {
         $question = $qa->get_question();
         $response = $qa->get_last_qt_data();
-        $config = $question->definition();
         $output = html_writer::tag('div', $question->format_questiontext($qa), ['class' => 'qtext']);
-        $fields = '';
-        foreach ($question->response_names() as $name) {
-            $id = $qa->get_qt_field_name($name);
-            $value = (string) ($response[$name] ?? '');
-            if ($name === 'answer') {
-                $label = ($config['mode'] ?? '') === 'signed'
-                    ? get_string('answer_decimal', 'qtype_archlab')
-                    : get_string('answer_base', 'qtype_archlab', $config['to'] ?? '');
-                $attributes = ['type' => 'text', 'name' => $id, 'id' => $id, 'value' => $value, 'size' => 36,
-                    'class' => 'form-control d-inline-block w-auto', 'autocomplete' => 'off', 'spellcheck' => 'false'];
-                if ($options->readonly) {
-                    $attributes['readonly'] = 'readonly';
-                }
-                $control = html_writer::empty_tag('input', $attributes);
-            } else {
-                $label = get_string($name, 'qtype_archlab');
-                $attributes = ['id' => $id, 'class' => 'custom-select form-select w-auto d-inline-block'];
-                if ($options->readonly) {
-                    $attributes['disabled'] = 'disabled';
-                }
-                $control = html_writer::select(['0' => '0', '1' => '1'], $id, $value, ['' => '-'], $attributes);
-            }
-            $fields .= html_writer::div(html_writer::label($label, $id, false, ['class' => 'me-2']) . $control, 'mb-2');
-        }
+        $fields = $question->check()->controls($qa, $question->parts($response), $options);
         if ($options->correctness && $question->is_gradable_response($response)) {
             $fields .= $this->feedback_image($question->grade_response($response)[0]);
         }

@@ -27,6 +27,8 @@ defined('MOODLE_INTERNAL') || die();
 require_once($CFG->libdir . '/questionlib.php');
 require_once($CFG->dirroot . '/question/engine/lib.php');
 
+use qtype_archlab\local\check\base;
+
 /**
  * The ArchLab question type: questions about computer systems checked on the server.
  *
@@ -54,39 +56,11 @@ class qtype_archlab extends question_type {
      */
     public function save_question_options($question) {
         if (!isset($question->config)) {
-            $question->checktype = 'convert';
-            $question->config = json_encode(self::convert_from_form($question));
+            $question->checktype = $question->checktype ?? 'convert';
+            $class = get_class(base::create($question->checktype));
+            $question->config = json_encode($class::config_from_form((array) $question));
         }
         return parent::save_question_options($question);
-    }
-
-    /**
-     * The definition of a `convert` check from the fields of the form; only the fields of the mode are kept.
-     *
-     * @param stdClass|array $data
-     * @return array
-     */
-    public static function convert_from_form($data): array {
-        $data = (array) $data;
-        $mode = (string) ($data['checkmode'] ?? 'base');
-        $arithmetic = $mode === 'add' || $mode === 'sub';
-        $number = fn(string $key) => preg_match('/^\d{1,3}$/', trim((string) ($data[$key] ?? '')))
-            ? (int) $data[$key] : null;
-        $config = ['mode' => $mode, 'value' => trim((string) ($data['checkvalue'] ?? ''))];
-        if ($arithmetic) {
-            $config['value2'] = trim((string) ($data['checkvalue2'] ?? ''));
-            $config['flags'] = !empty($data['checkflags']);
-        }
-        if ($mode !== 'twos') {
-            $config['from'] = $number('checkfrom');
-        }
-        if ($mode !== 'signed') {
-            $config['to'] = $number('checkto');
-        }
-        if ($mode !== 'base') {
-            $config['width'] = $number('checkwidth');
-        }
-        return $config;
     }
 
     /**
@@ -97,9 +71,9 @@ class qtype_archlab extends question_type {
      */
     public function get_possible_responses($questiondata) {
         $config = json_decode($questiondata->options->config, true) ?: [];
-        $answer = \qtype_archlab\local\engine\convert::model_answer($config);
+        $check = base::create($questiondata->options->checktype, $config);
         return [$questiondata->id => [
-            0 => new question_possible_response($answer['answer'] ?? '', 1),
+            0 => new question_possible_response($check->summarise($check->model_answer()), 1),
             null => question_possible_response::no_response(),
         ]];
     }
