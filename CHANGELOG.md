@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.0 (2026-12-11)
+
+Two checks: `bios_state` (the saved settings against the goals) and `fault_id` (the diagnosed part and the number of
+steps). PHP twins of the BIOS and fault engines, tested on the same vectors as the JavaScript ones.
+
 ## 0.4.0 (2026-12-11)
 
 The `build` check: the student assembles a computer and the server replays and judges it. The form refuses requirements

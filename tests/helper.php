@@ -37,7 +37,7 @@ class qtype_archlab_test_helper extends question_test_helper {
      * @return string[]
      */
     public function get_test_questions() {
-        return ['overflow', 'program', 'interrupt', 'assembly'];
+        return ['overflow', 'program', 'interrupt', 'assembly', 'bios', 'fault'];
     }
 
     /**
@@ -117,6 +117,41 @@ class qtype_archlab_test_helper extends question_test_helper {
     }
 
     /**
+     * Form data of a BIOS question: start from a USB drive that secure boot refuses.
+     *
+     * @return stdClass
+     */
+    public function get_archlab_question_form_data_bios() {
+        $form = $this->form('Install from USB', 'Make the computer start from the USB drive.', 2);
+        $form->checktype = 'bios_state';
+        $form->checkbiosbootabledisk = 1;
+        $form->checkbiosbootableusb = 1;
+        $form->checkbiosunsignedusb = 1;
+        $form->checkbiosvirt = 1;
+        $form->checkbiosxmp = 1;
+        $form->checkbiosoverclock = 1;
+        $form->checkbiosstart = '{"secureBoot": true}';
+        $form->checkbiosfirst = 'usb';
+        $form->checkbiosfrom = 'usb';
+        $form->checkbiosstable = 1;
+        $form->checkbiossetvirtualization = 'on';
+        return $form;
+    }
+
+    /**
+     * Form data of a fault question: a computer with a black screen.
+     *
+     * @return stdClass
+     */
+    public function get_archlab_question_form_data_fault() {
+        $form = $this->form('No picture', 'Find the bad part.', 2);
+        $form->checktype = 'fault_id';
+        $form->checkfault = 'ram_bad';
+        $form->checkfaultsteps = '3';
+        return $form;
+    }
+
+    /**
      * The fields every form has.
      *
      * @param string $name
@@ -175,6 +210,28 @@ class qtype_archlab_test_helper extends question_test_helper {
         $class = \qtype_archlab\local\check\build::class;
         $config = $class::config_from_form((array) $this->get_archlab_question_form_data_assembly());
         return $this->question('Office computer', 'Assemble a computer for office work.', 3, 'build', $config);
+    }
+
+    /**
+     * A BIOS question.
+     *
+     * @return qtype_archlab_question
+     */
+    public function make_archlab_question_bios() {
+        $class = \qtype_archlab\local\check\bios_state::class;
+        $config = $class::config_from_form((array) $this->get_archlab_question_form_data_bios());
+        return $this->question('Install from USB', 'Make the computer start from the USB drive.', 2, 'bios_state', $config);
+    }
+
+    /**
+     * A fault question.
+     *
+     * @return qtype_archlab_question
+     */
+    public function make_archlab_question_fault() {
+        $class = \qtype_archlab\local\check\fault_id::class;
+        $config = $class::config_from_form((array) $this->get_archlab_question_form_data_fault());
+        return $this->question('No picture', 'Find the bad part.', 2, 'fault_id', $config);
     }
 
     /**

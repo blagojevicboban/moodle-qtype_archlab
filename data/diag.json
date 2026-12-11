@@ -1,0 +1,187 @@
+{
+ "faults": {
+  "psu_dead": {
+   "part": "psu",
+   "symptom": "nopower",
+   "beep": "none",
+   "post": null,
+   "rails": {
+    "v33": 0,
+    "v5": 0,
+    "v12": 0
+   },
+   "temps": {
+    "cpu": 25,
+    "fan": 0
+   }
+  },
+  "psu_weak": {
+   "part": "psu",
+   "symptom": "restarts",
+   "rails": {
+    "v33": 3280,
+    "v5": 4900,
+    "v12": 10400
+   }
+  },
+  "ram_bad": {
+   "part": "ram",
+   "symptom": "noimage",
+   "beep": "long3",
+   "post": "C1"
+  },
+  "gpu_dead": {
+   "part": "gpu",
+   "symptom": "noimage",
+   "beep": "long1short2",
+   "post": "D4"
+  },
+  "cooler_fan": {
+   "part": "cooler",
+   "symptom": "shutdown",
+   "temps": {
+    "cpu": 97,
+    "fan": 0
+   }
+  },
+  "disk_failing": {
+   "part": "disk",
+   "symptom": "clicking",
+   "smart": {
+    "available": true,
+    "realloc": 240,
+    "pending": 18,
+    "hours": 31000
+   }
+  },
+  "disk_cable": {
+   "part": "cable",
+   "symptom": "nodisk",
+   "beep": "short2",
+   "post": "A2",
+   "smart": {
+    "available": false,
+    "realloc": 0,
+    "pending": 0,
+    "hours": 0
+   }
+  },
+  "battery_dead": {
+   "part": "battery",
+   "symptom": "datelost",
+   "beep": "short3",
+   "post": "F3"
+  }
+ },
+ "parts": [
+  "psu",
+  "ram",
+  "gpu",
+  "cooler",
+  "disk",
+  "cable",
+  "battery",
+  "board"
+ ],
+ "tools": [
+  "beep",
+  "rails",
+  "smart",
+  "temps"
+ ],
+ "rails": {
+  "v33": {
+   "nominal": 3300,
+   "low": 3135,
+   "high": 3465
+  },
+  "v5": {
+   "nominal": 5000,
+   "low": 4750,
+   "high": 5250
+  },
+  "v12": {
+   "nominal": 12000,
+   "low": 11400,
+   "high": 12600
+  }
+ },
+ "healthy": {
+  "beep": "short1",
+  "post": "00",
+  "rails": {
+   "v33": 3300,
+   "v5": 5000,
+   "v12": 12000
+  },
+  "smart": {
+   "available": true,
+   "realloc": 0,
+   "pending": 0,
+   "hours": 4200
+  },
+  "temps": {
+   "cpu": 42,
+   "fan": 1400
+  }
+ },
+ "swapCost": 2,
+ "maxActions": 40,
+ "bios": {
+  "devices": [
+   "disk",
+   "usb",
+   "optical",
+   "network"
+  ],
+  "fans": [
+   "silent",
+   "normal",
+   "performance"
+  ],
+  "overclocks": [
+   0,
+   5,
+   10,
+   15,
+   20,
+   25,
+   30
+  ],
+  "keys": [
+   "date",
+   "time",
+   "boot",
+   "virtualization",
+   "xmp",
+   "secureBoot",
+   "password",
+   "fan",
+   "overclock"
+  ],
+  "defaults": {
+   "date": "2026-01-01",
+   "time": "08:00",
+   "boot": [
+    "disk",
+    "optical",
+    "usb",
+    "network"
+   ],
+   "virtualization": false,
+   "xmp": false,
+   "secureBoot": false,
+   "password": false,
+   "fan": "normal",
+   "overclock": 0
+  },
+  "cooling": {
+   "silent": 0,
+   "normal": 5,
+   "performance": 10
+  },
+  "xmpHeat": 5,
+  "unstableAbove": 10,
+  "noStartAbove": 20
+ }
+}

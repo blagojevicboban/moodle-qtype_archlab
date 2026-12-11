@@ -121,6 +121,72 @@ final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
     }
 
     /**
+     * The BIOS settings are judged by what the computer does; the model answer is a right one.
+     */
+    public function test_bios_attempt(): void {
+        $question = \test_question_maker::make_question('archlab', 'bios');
+        $right = $question->get_correct_response();
+        $this->assertNotEmpty($right['settings']);
+        $this->start_attempt_at_question($question, 'deferredfeedback', 2);
+        $html = $this->quba->render_question($this->slot, $this->displayoptions);
+        $this->assertStringContainsString('data-region="workspace"', $html);
+        $this->assertSame([1.0, \question_state::$gradedright], $question->grade_response($right));
+        // The defaults only keep the computer stable: one of the four things asked for.
+        $default = local\engine\bios::serialize(local\engine\bios::with_defaults());
+        $this->assertSame([0.25, \question_state::$gradedpartial], $question->grade_response(['settings' => $default]));
+        $this->process_submission(['settings' => $right['settings']]);
+        $this->finish();
+        $this->check_current_mark(2.0);
+        $this->assertStringContainsString(get_string('boot_usb', 'filter_archlab'), $question->summarise_response($right));
+        $this->assertFalse($question->is_complete_response(['settings' => 'nonsense']));
+    }
+
+    /**
+     * The fault is found by naming the bad part; the second mark is for doing it in few steps.
+     */
+    public function test_fault_attempt(): void {
+        $question = \test_question_maker::make_question('archlab', 'fault');
+        $this->assertSame([1.0, \question_state::$gradedright], $question->grade_response($question->get_correct_response()));
+        $slow = local\engine\faults::serialize(['rails', 'smart', 'swap:ram'], 'ram');
+        $this->assertSame([0.5, \question_state::$gradedpartial], $question->grade_response(['report' => $slow]));
+        $wrong = local\engine\faults::serialize([], 'gpu');
+        $this->assertSame([0.0, \question_state::$gradedwrong], $question->grade_response(['report' => $wrong]));
+        $this->assertFalse($question->is_complete_response(['report' => local\engine\faults::serialize([], '')]));
+        $summary = $question->summarise_response($question->get_correct_response());
+        $this->assertStringContainsString(get_string('fpart_ram', 'filter_archlab'), $summary);
+    }
+
+    /**
+     * The editing forms of the BIOS and the fault: what they refuse and what they keep.
+     */
+    public function test_bios_and_fault_form_errors(): void {
+        $helper = new \qtype_archlab_test_helper();
+        $data = (array) $helper->get_archlab_question_form_data_bios();
+        $class = local\check\bios_state::class;
+        $this->assertSame([], $class::form_errors($data));
+        $config = $class::config_from_form($data);
+        $this->assertSame([], local\schema::validate(json_decode(json_encode($config))));
+        $this->assertSame($config, $class::config_from_form($class::form_from_config($config)));
+        $this->assertArrayHasKey('checkbiosstart', $class::form_errors(['checkbiosstart' => '{"fan": "turbo"}'] + $data));
+        $this->assertArrayHasKey('checkbiossetdate', $class::form_errors(['checkbiossetdate' => '2026-02-30'] + $data));
+        // Nobody can start from a drive the computer cannot start from, and nothing is required of an empty form.
+        $this->assertArrayHasKey('checkbiosstable', $class::form_errors(['checkbiosbootableusb' => 0] + $data));
+        $none = ['checkbiosfirst' => '', 'checkbiosfrom' => '', 'checkbiosstable' => 0, 'checkbiossetvirtualization' => ''];
+        $empty = $none + $data;
+        $this->assertArrayHasKey('checkbiosstable', $class::form_errors($empty));
+
+        $data = (array) $helper->get_archlab_question_form_data_fault();
+        $class = local\check\fault_id::class;
+        $this->assertSame([], $class::form_errors($data));
+        $config = $class::config_from_form($data);
+        $this->assertSame([], local\schema::validate(json_decode(json_encode($config))));
+        $this->assertSame($config, $class::config_from_form($class::form_from_config($config)));
+        $message = get_string('error_maxsteps', 'qtype_archlab');
+        $this->assertSame(['checkfaultsteps' => $message], $class::form_errors(['checkfaultsteps' => '81'] + $data));
+        $this->assertArrayNotHasKey('spec', $class::config_from_form(['checkfaultsteps' => ''] + $data));
+    }
+
+    /**
      * The editing form of an assembly question: unknown parts, a wrong amount and requirements nobody can meet.
      */
     public function test_assembly_form_errors(): void {
@@ -179,7 +245,9 @@ final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
         $this->setAdminUser();
         $generator = $this->getDataGenerator()->get_plugin_generator('core_question');
         $category = $generator->create_question_category();
-        foreach (['program' => 'cpu_run', 'interrupt' => 'irq_trace', 'assembly' => 'build'] as $name => $type) {
+        $types = ['program' => 'cpu_run', 'interrupt' => 'irq_trace', 'assembly' => 'build', 'bios' => 'bios_state',
+            'fault' => 'fault_id'];
+        foreach ($types as $name => $type) {
             $saved = $generator->create_question('archlab', $name, ['category' => $category->id]);
             $loaded = \question_bank::load_question($saved->id);
             $this->assertSame($type, $loaded->checktype);

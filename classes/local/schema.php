@@ -24,7 +24,9 @@
 
 namespace qtype_archlab\local;
 
+use qtype_archlab\local\engine\bios;
 use qtype_archlab\local\engine\catalog;
+use qtype_archlab\local\engine\diag;
 
 /**
  * Twin of filter_archlab/schema: the same checks and error codes, tested with the same vectors.
@@ -41,6 +43,12 @@ class schema {
 
     /** Modules a scenario can use. */
     public const MODULES = ['numbers', 'cpu', 'memory', 'build', 'bios', 'processes', 'files', 'install'];
+
+    /** The tools of the BIOS and faults module and the inputs each of them takes. */
+    public const BIOS_TOOLS = ['setup' => ['machine', 'settings'], 'diagnose' => ['fault']];
+
+    /** The settings a scenario can fix. */
+    private const BIOS_REQUIRABLE = ['date', 'time', 'virtualization', 'xmp', 'secureBoot', 'password', 'fan', 'overclock'];
 
     /** Assembly modes of the build module. */
     public const BUILD_MODES = ['guided', 'free'];
@@ -148,6 +156,8 @@ class schema {
             self::validate_numbers($data, $errors);
         } else if (($data['module'] ?? null) === 'cpu') {
             self::validate_cpu($data, $errors);
+        } else if (($data['module'] ?? null) === 'bios') {
+            self::validate_bios($data, $errors);
         }
         return $errors;
     }
@@ -199,6 +209,136 @@ class schema {
             }
             self::optional($constraints, 'mode', fn($v) => in_array($v, self::BUILD_MODES, true), 'mode', $errors);
             self::optional($constraints, 'stepOrder', fn($v) => is_bool($v), 'steporder', $errors);
+        }
+    }
+
+    /**
+     * Whether a value is a list of different places to start from.
+     *
+     * @param mixed $value
+     * @return bool
+     */
+    private static function is_boot_devices($value): bool {
+        $devices = diag::get()['bios']['devices'];
+        if (!is_array($value) || count($value) > count($devices)) {
+            return false;
+        }
+        $seen = [];
+        foreach ($value as $name) {
+            if (!in_array($name, $devices, true) || in_array($name, $seen, true)) {
+                return false;
+            }
+            $seen[] = $name;
+        }
+        return true;
+    }
+
+    /**
+     * Whether a value is the name of a fault.
+     *
+     * @param mixed $value
+     * @return bool
+     */
+    private static function is_fault($value): bool {
+        return is_string($value) && array_key_exists($value, diag::get()['faults']);
+    }
+
+    /**
+     * Whether a value describes the hardware of a computer for the BIOS exercise.
+     *
+     * @param mixed $machine
+     * @return bool
+     */
+    private static function is_machine($machine): bool {
+        $keys = ['virt', 'xmp', 'overclock', 'bootable', 'unsigned'];
+        if (!($machine instanceof \stdClass) || !self::only_keys((array) $machine, $keys)) {
+            return false;
+        }
+        foreach ((array) $machine as $key => $value) {
+            $good = in_array($key, ['bootable', 'unsigned'], true) ? self::is_boot_devices($value) : is_bool($value);
+            if (!$good) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Whether a value is a set of settings, some of them left out.
+     *
+     * @param mixed $settings
+     * @return bool
+     */
+    private static function is_settings($settings): bool {
+        return $settings instanceof \stdClass && bios::with_defaults((array) $settings) !== null;
+    }
+
+    /**
+     * The checks of the BIOS and faults module. A scene, spec or constraints of the wrong type is already reported.
+     *
+     * @param array $data
+     * @param string[] $errors
+     */
+    private static function validate_bios(array $data, array &$errors): void {
+        if (!array_key_exists('scene', $data)) {
+            $errors[] = 'scene';
+        }
+        $tool = null;
+        if (($data['scene'] ?? null) instanceof \stdClass) {
+            $scene = (array) $data['scene'];
+            $tool = array_key_exists('tool', $scene) ? $scene['tool'] : 'setup';
+            if (!is_string($tool) || !array_key_exists($tool, self::BIOS_TOOLS)) {
+                $errors[] = 'tool';
+                $tool = null;
+            } else {
+                if (!self::only_keys($scene, array_merge(['tool'], self::BIOS_TOOLS[$tool]))) {
+                    $errors[] = 'scene';
+                }
+                if ($tool === 'diagnose' && !self::is_fault($scene['fault'] ?? null)) {
+                    $errors[] = 'fault';
+                }
+                if ($tool === 'setup' && array_key_exists('machine', $scene) && !self::is_machine($scene['machine'])) {
+                    $errors[] = 'machine';
+                }
+                if ($tool === 'setup' && array_key_exists('settings', $scene) && !self::is_settings($scene['settings'])) {
+                    $errors[] = 'settings';
+                }
+            }
+        }
+        if (($data['spec'] ?? null) instanceof \stdClass && $tool === 'setup') {
+            $spec = (array) $data['spec'];
+            if (!self::only_keys($spec, ['set', 'bootFirst', 'bootsFrom', 'stable'])) {
+                $errors[] = 'spec';
+            }
+            $devices = diag::get()['bios']['devices'];
+            $set = function ($value): bool {
+                if (!($value instanceof \stdClass)) {
+                    return false;
+                }
+                foreach ((array) $value as $key => $item) {
+                    if (!in_array($key, self::BIOS_REQUIRABLE, true) || !bios::value_ok((string) $key, $item)) {
+                        return false;
+                    }
+                }
+                return true;
+            };
+            self::optional($spec, 'set', $set, 'set', $errors);
+            self::optional($spec, 'bootFirst', fn($v) => in_array($v, $devices, true), 'bootfirst', $errors);
+            self::optional($spec, 'bootsFrom', fn($v) => in_array($v, $devices, true), 'bootsfrom', $errors);
+            self::optional($spec, 'stable', fn($v) => $v === true, 'stable', $errors);
+        } else if (($data['spec'] ?? null) instanceof \stdClass && $tool === 'diagnose') {
+            $spec = (array) $data['spec'];
+            if (!self::only_keys($spec, ['maxSteps'])) {
+                $errors[] = 'spec';
+            }
+            self::optional($spec, 'maxSteps', fn($v) => is_int($v) && $v >= 1 && $v <= 80, 'maxsteps', $errors);
+        }
+        if (($data['constraints'] ?? null) instanceof \stdClass) {
+            $constraints = (array) $data['constraints'];
+            if (!self::only_keys($constraints, ['practice'])) {
+                $errors[] = 'constraints';
+            }
+            self::optional($constraints, 'practice', fn($v) => is_bool($v), 'practice', $errors);
         }
     }
 

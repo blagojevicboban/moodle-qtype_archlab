@@ -3,7 +3,7 @@
 Quiz questions about computer systems, checked on the server by running the same engine as
 [filter_archlab](https://github.com/blagojevicboban/moodle-filter_archlab) in PHP.
 
-**Status: 0.4.0 alpha.** Four checks:
+**Status: 0.5.0 alpha.** Six checks (`bios_state` and `fault_id` are the newest):
 
 - `convert`: conversion between the bases 2, 8, 10 and 16; a signed number to two's complement and back; addition and
   subtraction in a width of 2 to 32 bits, optionally with the carry and overflow flags as parts of the mark. The teacher
