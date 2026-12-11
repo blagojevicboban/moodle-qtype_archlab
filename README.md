@@ -3,7 +3,7 @@
 Quiz questions about computer systems, checked on the server by running the same engine as
 [filter_archlab](https://github.com/blagojevicboban/moodle-filter_archlab) in PHP.
 
-**Status: 0.6.0 alpha.** Nine checks (`schedule`, `paging` and `fs_perm` are the newest):
+**Status: 0.7.0 alpha.** Ten checks (`machine_state` is the newest):
 
 - `convert`: conversion between the bases 2, 8, 10 and 16; a signed number to two's complement and back; addition and
   subtraction in a width of 2 to 32 bits, optionally with the carry and overflow flags as parts of the mark. The teacher
@@ -16,6 +16,12 @@ Quiz questions about computer systems, checked on the server by running the same
 - `build`: the student assembles a computer in the drawing of the case; the server replays it and judges the required
   parts, compatibility, the customer's requirements, the budget and the order. The teacher chooses the case, the parts
   and the requirements; the form refuses requirements that no computer from those parts can meet.
+- `schedule`, `paging`, `fs_perm`: the table of a scheduling algorithm, page replacement, translation or a cache, and
+  the mode and access after chmod and chown.
+- `machine_state`: the student installs and configures a computer; the server carries out the same commands and every
+  assertion met is a part of the mark. The teacher gives the computer, the assertions and one solution that meets them;
+  the commands are listed in `docs/SEMANTICS.md` of `filter_archlab`, section 9.
+- `bios_state`, `fault_id`: the saved BIOS settings against the goals, and the diagnosed part and number of steps.
 
 Needs `filter_archlab`. Moodle 4.5 to 5.3, 64-bit PHP 8.2 or later. Put the plugin in `question/type/archlab`.
 

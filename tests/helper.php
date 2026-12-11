@@ -37,7 +37,8 @@ class qtype_archlab_test_helper extends question_test_helper {
      * @return string[]
      */
     public function get_test_questions() {
-        return ['overflow', 'program', 'interrupt', 'assembly', 'bios', 'fault', 'schedule', 'paging', 'permission'];
+        return ['overflow', 'program', 'interrupt', 'assembly', 'bios', 'fault', 'schedule', 'paging', 'permission',
+            'installation'];
     }
 
     /**
@@ -200,6 +201,34 @@ class qtype_archlab_test_helper extends question_test_helper {
         $form->fsuser = 'marko';
         $form->fsaccess = 'w';
         return $form;
+    }
+
+    /**
+     * Form data of an installation question: a clean installation with one account.
+     *
+     * @return stdClass
+     */
+    public function get_archlab_question_form_data_installation() {
+        $form = $this->form('Installation', 'Install OS-W 11 and add the user ana.', 3);
+        $form->checktype = 'machine_state';
+        $form->machinecomputer = 'new';
+        $form->machinesetup = '';
+        $form->machinechecks = "installed osw_11\r\nuser osw_11 ana\r\ntimezone osw_11 belgrade";
+        $form->machinesolution = "fw bootfirst usb\r\nboot usb osw_11\r\ntable d1 gpt\r\ncreate d1 1 esp efi\r\n"
+            . "create d1 200 ntfs system\r\ninstall system\r\naccount add ana admin -\r\nset timezone belgrade";
+        $form->machineshow = 1;
+        return $form;
+    }
+
+    /**
+     * An installation question.
+     *
+     * @return qtype_archlab_question
+     */
+    public function make_archlab_question_installation() {
+        $class = \qtype_archlab\local\check\machine_state::class;
+        $config = $class::config_from_form((array) $this->get_archlab_question_form_data_installation());
+        return $this->question('Installation', 'Install OS-W 11 and add the user ana.', 3, 'machine_state', $config);
     }
 
     /**

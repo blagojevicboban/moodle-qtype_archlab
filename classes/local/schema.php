@@ -27,6 +27,7 @@ namespace qtype_archlab\local;
 use qtype_archlab\local\engine\bios;
 use qtype_archlab\local\engine\catalog;
 use qtype_archlab\local\engine\diag;
+use qtype_archlab\local\engine\install;
 
 /**
  * Twin of filter_archlab/schema: the same checks and error codes, tested with the same vectors.
@@ -158,6 +159,8 @@ class schema {
             self::validate_cpu($data, $errors);
         } else if (($data['module'] ?? null) === 'bios') {
             self::validate_bios($data, $errors);
+        } else if (($data['module'] ?? null) === 'install') {
+            self::validate_install($data, $errors);
         }
         return $errors;
     }
@@ -514,6 +517,43 @@ class schema {
     private static function optional(array $data, string $key, callable $test, string $code, array &$errors): void {
         if (array_key_exists($key, $data) && !$test($data[$key])) {
             $errors[] = $code;
+        }
+    }
+
+    /**
+     * The checks of the installation module.
+     *
+     * @param array $data
+     * @param string[] $errors
+     */
+    private static function validate_install(array $data, array &$errors): void {
+        if (!array_key_exists('scene', $data)) {
+            $errors[] = 'scene';
+        }
+        if (($data['scene'] ?? null) instanceof \stdClass) {
+            $scene = (array) $data['scene'];
+            if (!self::only_keys($scene, ['computer', 'setup'])) {
+                $errors[] = 'scene';
+            }
+            if (!install::is_computer($scene['computer'] ?? null)) {
+                $errors[] = 'computer';
+            }
+            $isline = fn($v) => is_string($v) && \core_text::strlen($v) <= install::MAX_LINE;
+            $setup = fn($v) => is_array($v) && count($v) <= install::MAX_SETUP && count(array_filter($v, $isline)) === count($v);
+            self::optional($scene, 'setup', $setup, 'setup', $errors);
+        }
+        if (($data['spec'] ?? null) instanceof \stdClass) {
+            $spec = (array) $data['spec'];
+            if (!self::only_keys($spec, ['checks'])) {
+                $errors[] = 'spec';
+            }
+            $ischeck = fn($v) => is_string($v) && install::parse_check($v) !== null;
+            $checks = fn($v) => is_array($v) && count($v) >= 1 && count($v) <= install::MAX_CHECKS
+                && count(array_filter($v, $ischeck)) === count($v);
+            self::optional($spec, 'checks', $checks, 'checks', $errors);
+        }
+        if (($data['constraints'] ?? null) instanceof \stdClass && (array) $data['constraints']) {
+            $errors[] = 'constraints';
         }
     }
 

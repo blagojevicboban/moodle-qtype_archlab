@@ -34,7 +34,7 @@ namespace qtype_archlab\local\check;
 abstract class base {
     /** The kinds of check. */
     public const TYPES = ['convert', 'cpu_run', 'irq_trace', 'build', 'bios_state', 'fault_id', 'schedule', 'paging',
-        'fs_perm'];
+        'fs_perm', 'machine_state'];
 
     /** Longest short answer in characters. */
     protected const MAX_ANSWER = 100;

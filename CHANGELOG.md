@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0 (2026-12-11)
+
+The `machine_state` check: the student installs and configures a computer, the server carries out the same commands
+and every assertion met is a part of the mark. The form needs a solution that meets the assertions. PHP twin of the
+engine, tested on the same vectors as the JavaScript one.
+
 ## 0.6.0 (2026-12-11)
 
 Checks `schedule`, `paging` (page replacement, translation, cache) and `fs_perm`, with PHP twins of the engines tested

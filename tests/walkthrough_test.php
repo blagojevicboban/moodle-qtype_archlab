@@ -356,4 +356,44 @@ final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
         $this->assertSame(reset($after)->config, end($after)->config);
         $this->assertNotSame(reset($after)->questionid, end($after)->questionid);
     }
+
+    /**
+     * The commands are carried out on the server; each assertion met is its part of the mark. The solution stays there.
+     */
+    public function test_installation_attempt(): void {
+        $question = \test_question_maker::make_question('archlab', 'installation');
+        $right = $question->get_correct_response();
+        $this->start_attempt_at_question($question, 'deferredfeedback', 3);
+        $html = $this->quba->render_question($this->slot, $this->displayoptions);
+        $this->assertStringContainsString('data-region="workspace"', $html);
+        $this->assertStringContainsString('installed osw_11', $html);
+        $this->assertStringNotContainsString('fw bootfirst usb', $html);
+
+        // Without the time zone: two of the three assertions.
+        $this->process_submission(['commands' => str_replace(';set timezone belgrade', '', $right['commands'])]);
+        $this->finish();
+        $this->check_current_mark(2.0);
+        $this->assertSame([1.0, \question_state::$gradedright], $question->grade_response($right));
+        $this->assertSame([0.0, \question_state::$gradedwrong], $question->grade_response(['commands' => 'nonsense']));
+        $this->assertFalse($question->is_complete_response(['commands' => ' ; ']));
+        $this->assertStringContainsString('install system', $question->summarise_response($right));
+    }
+
+    /**
+     * The form of an installation refuses a solution that does not work and assertions that are already true.
+     */
+    public function test_installation_form_errors(): void {
+        $helper = new \qtype_archlab_test_helper();
+        $data = (array) $helper->get_archlab_question_form_data_installation();
+        $class = local\check\machine_state::class;
+        $this->assertSame([], $class::form_errors($data));
+        $this->assertSame($data['machineshow'], $class::form_from_config($class::config_from_form($data))['machineshow']);
+
+        $errors = $class::form_errors(['machinesolution' => "fw bootfirst usb\nboot usb osw_12"] + $data);
+        $this->assertStringContainsString('2', $errors['machinesolution']);
+        $this->assertArrayHasKey('machinesolution', $class::form_errors(['machinesolution' => 'fw bootfirst usb'] + $data));
+        $this->assertArrayHasKey('machinechecks', $class::form_errors(['machinechecks' => 'installed os2'] + $data));
+        $this->assertArrayHasKey('machinechecks', $class::form_errors(['machinechecks' => 'bootfirst disk'] + $data));
+        $this->assertArrayHasKey('machinesetup', $class::form_errors(['machinesetup' => 'install system'] + $data));
+    }
 }
