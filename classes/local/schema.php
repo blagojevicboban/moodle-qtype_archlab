@@ -43,6 +43,25 @@ class schema {
     /** Assembly modes of the build module. */
     public const BUILD_MODES = ['guided', 'free'];
 
+    /** The number tools and the inputs each of them takes. */
+    public const NUMBER_TOOLS = [
+        'convert' => ['value', 'from', 'to'],
+        'twos' => ['value', 'width'],
+        'add' => ['a', 'b', 'base', 'width', 'op'],
+        'bitwise' => ['a', 'b', 'base', 'width', 'op'],
+        'text' => ['text'],
+        'units' => ['value', 'unit', 'to'],
+    ];
+
+    /** The order in which the inputs are checked. */
+    private const NUMBER_FIELDS = ['value', 'a', 'b', 'from', 'to', 'base', 'width', 'op', 'text', 'unit'];
+
+    /** Units of data. */
+    private const UNIT_NAMES = ['B', 'KB', 'MB', 'GB', 'KiB', 'MiB', 'GiB'];
+
+    /** Operations of the tools that have them. */
+    private const OPS = ['add' => ['add', 'sub'], 'bitwise' => ['and', 'or', 'xor', 'not', 'shl', 'shr']];
+
     /** Largest serialized scenario in bytes. */
     public const MAX_BYTES = 262144;
 
@@ -109,6 +128,8 @@ class schema {
         }
         if (($data['module'] ?? null) === 'build') {
             self::validate_build($data, $errors);
+        } else if (($data['module'] ?? null) === 'numbers') {
+            self::validate_numbers($data, $errors);
         }
         return $errors;
     }
@@ -153,6 +174,75 @@ class schema {
             self::optional($constraints, 'mode', fn($v) => in_array($v, self::BUILD_MODES, true), 'mode', $errors);
             self::optional($constraints, 'stepOrder', fn($v) => is_bool($v), 'steporder', $errors);
         }
+    }
+
+    /**
+     * The checks of the numbers module. A scene or constraints of the wrong type is already reported.
+     *
+     * @param array $data
+     * @param string[] $errors
+     */
+    private static function validate_numbers(array $data, array &$errors): void {
+        $report = function (string $code) use (&$errors): void {
+            if (!in_array($code, $errors, true)) {
+                $errors[] = $code;
+            }
+        };
+        if (($data['scene'] ?? null) instanceof \stdClass) {
+            $scene = (array) $data['scene'];
+            $tool = array_key_exists('tool', $scene) ? $scene['tool'] : 'convert';
+            if (!is_string($tool) || !array_key_exists($tool, self::NUMBER_TOOLS)) {
+                $report('tool');
+            } else {
+                $inputs = self::NUMBER_TOOLS[$tool];
+                if (!self::only_keys($scene, array_merge(['tool'], $inputs))) {
+                    $report('scene');
+                }
+                foreach (self::NUMBER_FIELDS as $name) {
+                    if (in_array($name, $inputs, true) && array_key_exists($name, $scene)) {
+                        $code = self::number_field_error($tool, $name, $scene[$name]);
+                        if ($code !== null) {
+                            $report($code);
+                        }
+                    }
+                }
+            }
+        }
+        if (($data['constraints'] ?? null) instanceof \stdClass) {
+            $constraints = (array) $data['constraints'];
+            if (!self::only_keys($constraints, ['practice'])) {
+                $report('constraints');
+            }
+            self::optional($constraints, 'practice', fn($v) => is_bool($v), 'practice', $errors);
+        }
+    }
+
+    /**
+     * The error code of an input of a number tool, or null when it is acceptable.
+     *
+     * @param string $tool
+     * @param string $name
+     * @param mixed $value
+     * @return string|null
+     */
+    private static function number_field_error(string $tool, string $name, $value): ?string {
+        $shorttext = fn(int $max) => is_string($value) && \core_text::strlen($value) <= $max;
+        if ($name === 'value' || $name === 'a' || $name === 'b') {
+            return $shorttext(64) ? null : 'value';
+        }
+        if ($name === 'width') {
+            return self::is_u32($value) && $value >= 2 && $value <= 32 ? null : 'width';
+        }
+        if ($name === 'op') {
+            return in_array($value, self::OPS[$tool] ?? [], true) ? null : 'op';
+        }
+        if ($name === 'text') {
+            return $shorttext(32) ? null : 'text';
+        }
+        if ($name === 'unit' || ($tool === 'units' && $name === 'to')) {
+            return in_array($value, self::UNIT_NAMES, true) ? null : 'unit';
+        }
+        return self::is_u32($value) && in_array((int) $value, engine\convert::BASES, true) ? null : 'base';
     }
 
     /**

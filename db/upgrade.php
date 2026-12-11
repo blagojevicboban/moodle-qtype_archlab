@@ -15,29 +15,30 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Tests of the ArchLab question type.
+ * Upgrade steps of the ArchLab question type.
  *
  * @package    qtype_archlab
- * @category   test
  * @copyright  2026 Boban Blagojević
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-namespace qtype_archlab;
-
 /**
- * The question type is installed but offers no questions yet.
+ * Upgrade the ArchLab question type.
  *
- * @covers \qtype_archlab
+ * @param int $oldversion
+ * @return bool
  */
-final class questiontype_test extends \advanced_testcase {
-    /**
-     * It is not offered when a question is added.
-     */
-    public function test_not_creatable(): void {
-        global $CFG;
-        require_once($CFG->libdir . '/questionlib.php');
-        $this->assertSame('archlab', \question_bank::get_qtype('archlab')->name());
-        $this->assertArrayNotHasKey('archlab', \question_bank::get_creatable_qtypes());
+function xmldb_qtype_archlab_upgrade($oldversion) {
+    global $DB;
+
+    if ($oldversion < 2026121101) {
+        $dbman = $DB->get_manager();
+        $table = new xmldb_table('qtype_archlab_options');
+        if (!$dbman->table_exists($table)) {
+            $dbman->install_one_table_from_xmldb_file(__DIR__ . '/install.xml', 'qtype_archlab_options');
+        }
+        upgrade_plugin_savepoint(true, 2026121101, 'qtype', 'archlab');
     }
+
+    return true;
 }

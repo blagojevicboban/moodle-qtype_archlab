@@ -22,6 +22,33 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+$string['answer_base'] = 'Одговор у основи {$a}';
+$string['answer_decimal'] = 'Одговор (декадно)';
+$string['carry'] = 'Флег преноса (позајмице)';
+$string['checkflags'] = 'Питај и за флегове преноса и прекорачења';
+$string['checkfrom'] = 'Основа задатих бројева';
+$string['checkmode'] = 'Шта се проверава';
+$string['checkto'] = 'Основа одговора';
+$string['checkvalue'] = 'Задати број (A)';
+$string['checkvalue2'] = 'Други број (B)';
+$string['checkwidth'] = 'Ширина у битовима';
+$string['convertheader'] = 'ArchLab: претварање бројева';
+$string['correctansweris'] = 'Тачан одговор је: {$a}';
+$string['error_from'] = 'Ова основа овде не може да се користи.';
+$string['error_to'] = 'Ова основа овде не може да се користи.';
+$string['error_value'] = 'Ово није број у изабраној основи који стаје.';
+$string['error_value2'] = 'Ово није број у изабраној основи који стаје.';
+$string['error_width'] = 'Ширина мора бити цео број од 2 до 32.';
+$string['mode_add'] = 'A + B у задатој ширини';
+$string['mode_base'] = 'Претварање у другу основу';
+$string['mode_signed'] = 'Битови у декадни број са знаком';
+$string['mode_sub'] = 'A − B у задатој ширини';
+$string['mode_twos'] = 'Број са знаком у комплемент двојке';
+$string['overflow'] = 'Флег прекорачења';
+$string['pleaseenteranswer'] = 'Одговорите на све делове.';
 $string['pluginname'] = 'ArchLab';
 $string['pluginname_help'] = 'Питања о рачунарским системима која се проверавају на серверу. Прва провера стиже у верзији 0.2.';
+$string['pluginnameadding'] = 'Додавање ArchLab питања';
+$string['pluginnameediting'] = 'Уређивање ArchLab питања';
+$string['pluginnamesummary'] = 'Питања о рачунарским системима, проверавају се на серверу.';
 $string['privacy:metadata'] = 'ArchLab тип питања не чува личне податке.';
