@@ -52,12 +52,13 @@ class build extends base {
 
     #[\Override]
     public function expected_data(): array {
-        return ['assembly' => PARAM_RAW_TRIMMED];
+        return ['assembly' => PARAM_RAW_TRIMMED] + ($this->wants_report() ? ['why' => PARAM_RAW_TRIMMED] : []);
     }
 
     #[\Override]
     public function is_answered(string $name, string $text): bool {
-        return $text !== '' && strlen($text) <= self::MAX_BUILD;
+        $limit = $name === 'why' ? self::MAX_REPORT : self::MAX_BUILD;
+        return $text !== '' && \core_text::strlen($text) <= $limit;
     }
 
     #[\Override]
@@ -70,7 +71,11 @@ class build extends base {
     #[\Override]
     public function model_answer(): array {
         $build = solver::solve($this->config);
-        return $build ? ['assembly' => engine::serialize($build)] : [];
+        if (!$build) {
+            return [];
+        }
+        $why = $this->wants_report() ? ['why' => get_string('report_model', 'qtype_archlab')] : [];
+        return ['assembly' => engine::serialize($build)] + $why;
     }
 
     #[\Override]
@@ -82,7 +87,9 @@ class build extends base {
             $known = isset($catalog['parts'][$entry['part']]) || isset($catalog['supplies'][$entry['part']]);
             $names[] = $known ? get_string($prefix . $entry['part'], 'filter_archlab') : $entry['part'];
         }
-        return $names ? get_string('answer_assembly', 'qtype_archlab', implode('; ', $names)) : '';
+        $summary = $names ? get_string('answer_assembly', 'qtype_archlab', implode('; ', $names)) : '';
+        $why = $parts['why'] ?? '';
+        return $why === '' ? $summary : trim($summary . ' ' . get_string('answer_report', 'qtype_archlab', $why));
     }
 
     #[\Override]
@@ -94,11 +101,13 @@ class build extends base {
             $input['readonly'] = 'readonly';
         }
         $PAGE->requires->js_call_amd('filter_archlab/question', 'init', [$id]);
+        $why = (string) ($parts['why'] ?? '');
+        $report = $this->wants_report() ? $this->report_control($qa, $why, (bool) $options->readonly) : '';
         return \html_writer::div(
             \html_writer::empty_tag('input', $input) . \html_writer::div('', '', ['data-region' => 'workspace']),
             '',
             ['id' => $id, 'data-config' => json_encode($this->config)]
-        );
+        ) . $report;
     }
 
     #[\Override]
@@ -111,6 +120,9 @@ class build extends base {
         $mform->addElement('select', 'checkcase', get_string('checkcase', 'qtype_archlab'), $cases);
         $mform->addElement('textarea', 'checkstock', get_string('checkstock', 'qtype_archlab'), ['rows' => 12, 'cols' => 40]);
         $mform->setType('checkstock', PARAM_RAW);
+        $mform->addElement('textarea', 'checksetup', get_string('checksetup', 'qtype_archlab'), ['rows' => 6, 'cols' => 40]);
+        $mform->setType('checksetup', PARAM_RAW);
+        $mform->addElement('static', 'checksetupnote', '', get_string('checksetup_note', 'qtype_archlab'));
         $known = implode(', ', array_keys($catalog['parts']));
         $mform->addElement('static', 'checkstocknote', '', get_string('checkstock_note', 'qtype_archlab', $known));
         $purposes = ['' => get_string('checkpurpose_none', 'qtype_archlab')];
@@ -120,7 +132,8 @@ class build extends base {
         $mform->addElement('select', 'checkpurpose', get_string('checkpurpose', 'qtype_archlab'), $purposes);
         $mform->addElement('text', 'checkbudget', get_string('checkbudget', 'qtype_archlab'), ['size' => 10]);
         $mform->setType('checkbudget', PARAM_RAW_TRIMMED);
-        $names = ['checkcase', 'checkstock', 'checkstocknote', 'checkpurpose', 'checkbudget'];
+        $names = ['checkcase', 'checkstock', 'checkstocknote', 'checksetup', 'checksetupnote', 'checkpurpose',
+            'checkbudget'];
         foreach (['checkmusthave' => ['has_', self::MUST_HAVE], 'checkports' => ['port_', self::PORTS]] as $group => $list) {
             [$prefix, $values] = $list;
             $boxes = [];
@@ -138,7 +151,8 @@ class build extends base {
         $mform->addElement('select', 'checkassembly', get_string('checkassembly', 'qtype_archlab'), $modes);
         $mform->addElement('advcheckbox', 'checksteporder', get_string('checksteporder', 'qtype_archlab'));
         $mform->setDefault('checksteporder', 1);
-        return array_merge($names, ['checkassembly', 'checksteporder']);
+        $mform->addElement('advcheckbox', 'checkreport', get_string('checkreport', 'qtype_archlab'));
+        return array_merge($names, ['checkassembly', 'checksteporder', 'checkreport']);
     }
 
     #[\Override]
@@ -155,14 +169,18 @@ class build extends base {
             [$group, $values] = $list;
             $spec[$key] = array_values(array_filter($values, fn($value) => !empty($data[$group . $value])));
         }
-        return [
-            'schema' => 'archlab-v1',
-            'module' => 'build',
-            'scene' => ['case' => $data['checkcase'] ?? 'atx_mid', 'stock' => array_values(self::lines($data['checkstock'] ?? ''))],
-            'spec' => $spec,
-            'constraints' => ['mode' => ($data['checkassembly'] ?? '') === 'free' ? 'free' : 'guided',
-                'stepOrder' => !empty($data['checksteporder'])],
-        ];
+        $scene = ['case' => $data['checkcase'] ?? 'atx_mid', 'stock' => array_values(self::lines($data['checkstock'] ?? ''))];
+        $setup = array_values(self::lines($data['checksetup'] ?? ''));
+        if ($setup) {
+            $scene['setup'] = $setup;
+        }
+        $constraints = ['mode' => ($data['checkassembly'] ?? '') === 'free' ? 'free' : 'guided',
+            'stepOrder' => !empty($data['checksteporder'])];
+        if (!empty($data['checkreport'])) {
+            $constraints['report'] = true;
+        }
+        return ['schema' => 'archlab-v1', 'module' => 'build', 'scene' => $scene, 'spec' => $spec,
+            'constraints' => $constraints];
     }
 
     #[\Override]
@@ -176,6 +194,8 @@ class build extends base {
             'checkbudget' => $budget === null ? '' : sprintf('%d.%02d', intdiv($budget, 100), $budget % 100),
             'checkassembly' => $config['constraints']['mode'] ?? 'guided',
             'checksteporder' => (int) !empty($config['constraints']['stepOrder']),
+            'checksetup' => implode("\n", $config['scene']['setup'] ?? []),
+            'checkreport' => (int) !empty($config['constraints']['report']),
         ];
         foreach (self::MUST_HAVE as $value) {
             $fields['checkmusthave' . $value] = (int) in_array($value, $spec['mustHave'] ?? [], true);
@@ -206,6 +226,18 @@ class build extends base {
         }
         if (!$errors && !solver::solve(self::config_from_form($data))) {
             $errors['checkstock'] = get_string('error_unsolvable', 'qtype_archlab');
+        }
+        $setup = array_values(self::lines($data['checksetup'] ?? ''));
+        if (!$errors && $setup) {
+            // Every part given must really go in, and the computer must still have something wrong.
+            $config = self::config_from_form($data);
+            $build = engine::replay($config, engine::parse(implode(',', $setup)));
+            $result = engine::check($config, $build);
+            if (count($build) !== count($setup)) {
+                $errors['checksetup'] = get_string('error_setup', 'qtype_archlab');
+            } else if ($result['right'] === $result['total']) {
+                $errors['checksetup'] = get_string('error_setupright', 'qtype_archlab');
+            }
         }
         return $errors;
     }

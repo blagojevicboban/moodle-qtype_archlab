@@ -39,6 +39,9 @@ abstract class base {
     /** Longest short answer in characters. */
     protected const MAX_ANSWER = 100;
 
+    /** Longest explanation of a lab report in characters. */
+    protected const MAX_REPORT = 4000;
+
     /** @var array The definition of the check. */
     protected array $config;
 
@@ -148,6 +151,32 @@ abstract class base {
      * @return array message by field name
      */
     abstract public static function form_errors(array $data): array;
+
+    /**
+     * Whether the question also asks for an explanation. The explanation is read by the teacher and never marked here.
+     *
+     * @return bool
+     */
+    protected function wants_report(): bool {
+        return !empty($this->config['constraints']['report']);
+    }
+
+    /**
+     * The text area of the explanation.
+     *
+     * @param \question_attempt $qa
+     * @param string $value
+     * @param bool $readonly
+     * @return string
+     */
+    protected function report_control(\question_attempt $qa, string $value, bool $readonly): string {
+        $id = $qa->get_qt_field_name('why');
+        $attributes = ['name' => $id, 'id' => $id, 'rows' => 4, 'maxlength' => self::MAX_REPORT, 'class' => 'form-control'];
+        if ($readonly) {
+            $attributes['readonly'] = 'readonly';
+        }
+        return $this->row($id, get_string('report', 'qtype_archlab'), \html_writer::tag('textarea', s($value), $attributes));
+    }
 
     /**
      * A one line text input with its label.

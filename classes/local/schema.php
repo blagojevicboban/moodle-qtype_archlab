@@ -55,7 +55,7 @@ class schema {
     public const BUILD_MODES = ['guided', 'free'];
 
     /** The tools of the build module and the inputs each of them takes. */
-    public const BUILD_TOOLS = ['assemble' => ['case', 'stock'], 'ports' => ['devices']];
+    public const BUILD_TOOLS = ['assemble' => ['case', 'stock', 'setup'], 'ports' => ['devices']];
 
     /** The number tools and the inputs each of them takes. */
     public const NUMBER_TOOLS = [
@@ -190,6 +190,9 @@ class schema {
                 if ($tool === 'assemble' && !self::is_id_list($scene['stock'] ?? null, 1, 64)) {
                     $errors[] = 'stock';
                 }
+                if ($tool === 'assemble') {
+                    self::optional($scene, 'setup', fn($v) => self::is_entry_list($v), 'setup', $errors);
+                }
                 if ($tool === 'ports' && !self::is_device_list($scene['devices'] ?? null)) {
                     $errors[] = 'devices';
                 }
@@ -207,9 +210,10 @@ class schema {
         }
         if (($data['constraints'] ?? null) instanceof \stdClass) {
             $constraints = (array) $data['constraints'];
-            if (!self::only_keys($constraints, ['mode', 'stepOrder'])) {
+            if (!self::only_keys($constraints, ['mode', 'stepOrder', 'report'])) {
                 $errors[] = 'constraints';
             }
+            self::optional($constraints, 'report', fn($v) => is_bool($v), 'report', $errors);
             self::optional($constraints, 'mode', fn($v) => in_array($v, self::BUILD_MODES, true), 'mode', $errors);
             self::optional($constraints, 'stepOrder', fn($v) => is_bool($v), 'steporder', $errors);
         }
@@ -338,10 +342,11 @@ class schema {
         }
         if (($data['constraints'] ?? null) instanceof \stdClass) {
             $constraints = (array) $data['constraints'];
-            if (!self::only_keys($constraints, ['practice'])) {
+            if (!self::only_keys($constraints, ['practice', 'report'])) {
                 $errors[] = 'constraints';
             }
             self::optional($constraints, 'practice', fn($v) => is_bool($v), 'practice', $errors);
+            self::optional($constraints, 'report', fn($v) => is_bool($v), 'report', $errors);
         }
     }
 
@@ -552,9 +557,25 @@ class schema {
                 && count(array_filter($v, $ischeck)) === count($v);
             self::optional($spec, 'checks', $checks, 'checks', $errors);
         }
-        if (($data['constraints'] ?? null) instanceof \stdClass && (array) $data['constraints']) {
-            $errors[] = 'constraints';
+        if (($data['constraints'] ?? null) instanceof \stdClass) {
+            $constraints = (array) $data['constraints'];
+            if (!self::only_keys($constraints, ['report'])) {
+                $errors[] = 'constraints';
+            }
+            self::optional($constraints, 'report', fn($v) => is_bool($v), 'report', $errors);
         }
+    }
+
+    /**
+     * The parts a build starts with, as texts of entries.
+     *
+     * @param mixed $value
+     * @return bool
+     */
+    private static function is_entry_list($value): bool {
+        $isentry = fn($v) => is_string($v) && \core_text::strlen($v) <= 100;
+        return is_array($value) && count($value) <= engine\build::MAX_STEPS
+            && count(array_filter($value, $isentry)) === count($value);
     }
 
     /**

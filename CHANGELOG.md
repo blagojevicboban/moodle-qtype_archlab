@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.0 (2026-12-11)
+
+The `build` and `machine_state` checks can ask for an explanation, which the teacher reads (it is not marked
+automatically), and `build` can start with parts already in, for tasks of finding what is wrong.
+
 ## 0.7.0 (2026-12-11)
 
 The `machine_state` check: the student installs and configures a computer, the server carries out the same commands

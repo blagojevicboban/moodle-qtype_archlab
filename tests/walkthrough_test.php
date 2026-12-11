@@ -396,4 +396,65 @@ final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
         $this->assertArrayHasKey('machinechecks', $class::form_errors(['machinechecks' => 'bootfirst disk'] + $data));
         $this->assertArrayHasKey('machinesetup', $class::form_errors(['machinesetup' => 'install system'] + $data));
     }
+
+    /**
+     * A question can ask for an explanation: it is kept and shown, and does not change the mark.
+     */
+    public function test_report_is_kept_and_not_marked(): void {
+        $helper = new \qtype_archlab_test_helper();
+        foreach (['assembly' => 'build', 'installation' => 'machine_state'] as $name => $type) {
+            $data = (array) $helper->{"get_archlab_question_form_data_{$name}"}();
+            $data[$type === 'build' ? 'checkreport' : 'machinereport'] = 1;
+            $class = local\check\base::create($type)::class;
+            $config = $class::config_from_form($data);
+            $this->assertTrue($config['constraints']['report']);
+            $this->assertSame(1, $class::form_from_config($config)[$type === 'build' ? 'checkreport' : 'machinereport']);
+            $this->assertSame([], $class::form_errors($data));
+
+            $question = \test_question_maker::make_question('archlab', $name);
+            $question->config = json_encode($config);
+            $right = $question->get_correct_response();
+            $this->assertArrayHasKey('why', $question->get_expected_data());
+            $this->assertTrue($question->is_complete_response($right));
+            $this->assertFalse($question->is_complete_response(['why' => ''] + $right));
+            $this->assertFalse($question->is_complete_response(['why' => str_repeat('a', 4001)] + $right));
+            $this->assertSame([1.0, \question_state::$gradedright], $question->grade_response(['why' => '<b>x</b>'] + $right));
+            $this->assertStringContainsString('<b>x</b>', $question->summarise_response(['why' => '<b>x</b>'] + $right));
+        }
+    }
+
+    /**
+     * The explanation is written into the page as text, never as HTML.
+     */
+    public function test_report_field_is_escaped(): void {
+        $question = \test_question_maker::make_question('archlab', 'assembly');
+        $config = json_decode($question->config, true);
+        $config['constraints']['report'] = true;
+        $question->config = json_encode($config);
+        $right = $question->get_correct_response();
+        $this->start_attempt_at_question($question, 'deferredfeedback', 3);
+        $this->process_submission(['why' => '</textarea><script>x</script>'] + $right);
+        $html = $this->quba->render_question($this->slot, $this->displayoptions);
+        $this->assertStringContainsString('<textarea', $html);
+        $this->assertStringNotContainsString('<script>x</script>', $html);
+    }
+
+    /**
+     * Parts that are already in must go in, and must leave something to put right.
+     */
+    public function test_parts_already_in(): void {
+        $data = (array) (new \qtype_archlab_test_helper())->get_archlab_question_form_data_assembly();
+        $class = local\check\build::class;
+        $data['checksetup'] = "standoffs@standoffs\r\nboard_atx_s1_d5@board";
+        $this->assertSame([], $class::form_errors($data));
+        $config = $class::config_from_form($data);
+        $this->assertSame(['standoffs@standoffs', 'board_atx_s1_d5@board'], $config['scene']['setup']);
+        $this->assertSame([], local\schema::validate(json_decode(json_encode($config))));
+        $this->assertSame($data['checksetup'], str_replace("\n", "\r\n", $class::form_from_config($config)['checksetup']));
+
+        $this->assertArrayHasKey('checksetup', $class::form_errors(['checksetup' => 'cpu_s1_6c@cpu'] + $data));
+        $solved = (new local\check\build($class::config_from_form($data)))->model_answer()['assembly'];
+        $whole = str_replace(',', "\n", $solved);
+        $this->assertArrayHasKey('checksetup', $class::form_errors(['checksetup' => $whole] + $data));
+    }
 }

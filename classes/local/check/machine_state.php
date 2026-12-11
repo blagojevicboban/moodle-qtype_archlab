@@ -43,11 +43,14 @@ class machine_state extends base {
 
     #[\Override]
     public function expected_data(): array {
-        return ['commands' => PARAM_RAW_TRIMMED];
+        return ['commands' => PARAM_RAW_TRIMMED] + ($this->wants_report() ? ['why' => PARAM_RAW_TRIMMED] : []);
     }
 
     #[\Override]
     public function is_answered(string $name, string $text): bool {
+        if ($name === 'why') {
+            return $text !== '' && \core_text::strlen($text) <= self::MAX_REPORT;
+        }
         return \core_text::strlen($text) <= self::MAX_TEXT && (bool) install::parse($text);
     }
 
@@ -60,12 +63,18 @@ class machine_state extends base {
     #[\Override]
     public function model_answer(): array {
         $solution = $this->config['solution'] ?? [];
-        return $solution ? ['commands' => install::serialize($solution)] : [];
+        if (!$solution) {
+            return [];
+        }
+        $why = $this->wants_report() ? ['why' => get_string('report_model', 'qtype_archlab')] : [];
+        return ['commands' => install::serialize($solution)] + $why;
     }
 
     #[\Override]
     public function summarise(array $parts): string {
-        return implode('; ', install::parse($parts['commands'] ?? ''));
+        $summary = implode('; ', install::parse($parts['commands'] ?? ''));
+        $why = $parts['why'] ?? '';
+        return $why === '' ? $summary : trim($summary . ' ' . get_string('answer_report', 'qtype_archlab', $why));
     }
 
     #[\Override]
@@ -81,11 +90,13 @@ class machine_state extends base {
         if (empty($this->config['show'])) {
             unset($shown['spec']);
         }
+        $why = (string) ($parts['why'] ?? '');
+        $report = $this->wants_report() ? $this->report_control($qa, $why, (bool) $options->readonly) : '';
         return \html_writer::div(
             \html_writer::empty_tag('input', $input) . \html_writer::div('', '', ['data-region' => 'workspace']),
             '',
             ['id' => $id, 'data-config' => json_encode($shown)]
-        );
+        ) . $report;
     }
 
     #[\Override]
@@ -107,7 +118,9 @@ class machine_state extends base {
         $mform->addElement('static', 'machinesolutionnote', '', get_string('machinesolution_note', 'qtype_archlab'));
         $mform->addElement('advcheckbox', 'machineshow', get_string('machineshow', 'qtype_archlab'));
         $mform->setDefault('machineshow', 1);
-        return ['machinecomputer', 'machinesetup', 'machinesetupnote', 'machinechecks', 'machinechecksnote', 'machinesolution',
+        $mform->addElement('advcheckbox', 'machinereport', get_string('checkreport', 'qtype_archlab'));
+        return ['machinereport', 'machinecomputer', 'machinesetup', 'machinesetupnote', 'machinechecks', 'machinechecksnote',
+            'machinesolution',
             'machinesolutionnote', 'machineshow'];
     }
 
@@ -118,7 +131,8 @@ class machine_state extends base {
         if ($setup) {
             $scene['setup'] = $setup;
         }
-        return [
+        $constraints = empty($data['machinereport']) ? [] : ['constraints' => ['report' => true]];
+        return $constraints + [
             'schema' => 'archlab-v1',
             'module' => 'install',
             'scene' => $scene,
@@ -136,6 +150,7 @@ class machine_state extends base {
             'machinechecks' => implode("\n", $config['spec']['checks'] ?? []),
             'machinesolution' => implode("\n", $config['solution'] ?? []),
             'machineshow' => (int) !empty($config['show']),
+            'machinereport' => (int) !empty($config['constraints']['report']),
         ];
     }
 
