@@ -20,7 +20,7 @@ Quiz questions about computer systems, checked on the server by running the same
   the mode and access after chmod and chown.
 - `machine_state`: the student installs and configures a computer; the server carries out the same commands and every
   assertion met is a part of the mark. The teacher gives the computer, the assertions and one solution that meets them;
-  the commands are listed in `docs/SEMANTICS.md` of `filter_archlab`, section 9.
+  the commands are listed in `docs/SEMANTICS.md` of `filter_archlab`, section 10.
 - `bios_state`, `fault_id`: the saved BIOS settings against the goals, and the diagnosed part and number of steps.
 
 Needs `filter_archlab`. Moodle 4.5 to 5.3, 64-bit PHP 8.2 or later. Put the plugin in `question/type/archlab`.
