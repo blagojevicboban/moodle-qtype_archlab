@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1 (2026-12-25)
+
+- Import of Moodle XML: white space between two characters that need escaping (for example a space between `&` and `<`, or a line break between two HTML tags) was lost. The export now writes every field in a `<text>` element. Files of earlier versions can still be imported, without PHP warnings.
+
 ## 1.0.0 (2026-12-13)
 
 First stable release, in step with filter_archlab 1.0.0. All ten checks have a PHP twin that passes the same JSON cases as the JavaScript engine.

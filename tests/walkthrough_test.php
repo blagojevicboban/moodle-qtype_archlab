@@ -303,7 +303,7 @@ final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
             $data = \question_bank::load_question_data($saved->id);
             $this->assertNotEmpty(\question_bank::get_qtype('archlab')->get_possible_responses($data));
             $xml = (new \qformat_xml())->writequestion($data);
-            $this->assertStringContainsString('<checktype>' . $type . '</checktype>', $xml);
+            $this->assertStringContainsString('<checktype><text>' . $type . '</text></checktype>', $xml);
         }
     }
 
@@ -324,7 +324,7 @@ final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
         $this->assertTrue($config['flags']);
 
         $xml = (new \qformat_xml())->writequestion($data);
-        $this->assertStringContainsString('<checktype>convert</checktype>', $xml);
+        $this->assertStringContainsString('<checktype><text>convert</text></checktype>', $xml);
         $this->assertStringContainsString('01111111', $xml);
 
         $loaded = \question_bank::load_question($saved->id);
