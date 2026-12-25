@@ -1,5 +1,7 @@
 # ArchLab question type (qtype_archlab)
 
+**Website:** [ArchLab on CodeLab Edu](https://codelabedu.com/computer-architecture-os-moodle) · [playground](https://codelabedu.com/play-archlab) · [free question packs](https://codelabedu.com/packs)
+
 Quiz questions about computer systems, checked on the server by running the same engine as
 [filter_archlab](https://github.com/blagojevicboban/moodle-filter_archlab) in PHP.
 
