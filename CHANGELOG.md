@@ -4,6 +4,7 @@
 
 - Added preset loader and live scenario preview (*Start from preset* / *Load preset* / *Try scenario*) to the question editing form (`templates/preset_tools.mustache`, `amd/src/edit.js` + `edit-lazy.js`).
 - Extracted OS installation assertion evaluator into `classes/local/engine/install_checks.php` matching `filter_archlab`.
+- Serbian Cyrillic: placeholders of ten strings were transliterated, so names and numbers were missing in the questions.
 - Added Privacy API and golden vector parity PHPUnit tests (`tests/privacy/provider_test.php`, `tests/fixtures_parity_test.php`).
 
 ## 1.0.1 (2026-12-25)

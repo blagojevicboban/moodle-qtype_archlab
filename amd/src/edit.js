@@ -21,6 +21,8 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+import Notification from 'core/notification';
+
 /**
  * Initialize preset loader and live scenario preview on the edit form.
  *
@@ -28,7 +30,6 @@
  */
 export const init = (id) => {
     import('qtype_archlab/edit-lazy').then((mod) => {
-        mod.init(id);
-        return null;
-    }).catch(() => null);
+        return mod.init(id);
+    }).catch(Notification.exception);
 };
