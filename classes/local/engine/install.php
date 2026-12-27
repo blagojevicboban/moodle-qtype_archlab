@@ -71,70 +71,6 @@ class install {
     /** The pattern of a password. */
     private const PASSWORD = '/^[\x21-\x3a\x3c-\x7e]{1,32}$/D';
 
-    /** The kinds of assertion and the kinds of their arguments. */
-    private const CHECKS = [
-        'table' => ['disk', self::TABLES],
-        'partcount' => ['disk', 'num'],
-        'haspart' => ['disk', self::FILE_SYSTEMS, 'num'],
-        'esp' => ['disk'],
-        'swap' => ['num'],
-        'free' => ['disk', 'num'],
-        'fs' => ['label', self::FILE_SYSTEMS],
-        'size' => ['label', 'num', 'num'],
-        'mounted' => ['os', 'label', 'word'],
-        'kept' => ['label'],
-        'gone' => ['label'],
-        'installed' => ['os'],
-        'notinstalled' => ['os'],
-        'oscount' => ['num'],
-        'ossize' => ['os', 'num'],
-        'osdisk' => ['os', 'disk'],
-        'ospart' => ['os', 'label'],
-        'level' => ['os', 'num'],
-        'bootentry' => ['os'],
-        'bootdefault' => ['os'],
-        'manager' => [['osw', 'osl']],
-        'fwmode' => [['uefi', 'legacy']],
-        'secureboot' => [self::SWITCHES],
-        'bootfirst' => [['disk', 'usb']],
-        'fwversion' => ['num'],
-        'name' => ['os', 'word'],
-        'language' => ['os', 'word'],
-        'timezone' => ['os', 'word'],
-        'autotime' => ['os', 'word'],
-        'resolution' => ['os', 'word'],
-        'scale' => ['os', 'word'],
-        'netprofile' => ['os', 'word'],
-        'dhcp' => ['os', 'word'],
-        'ip' => ['os', 'word'],
-        'mask' => ['os', 'word'],
-        'gateway' => ['os', 'word'],
-        'dns' => ['os', 'word'],
-        'firewall' => ['os', 'word'],
-        'sleep' => ['os', 'word'],
-        'user' => ['os', 'word'],
-        'nouser' => ['os', 'word'],
-        'usertype' => ['os', 'word', self::ACCOUNT_TYPES],
-        'userdisabled' => ['os', 'word'],
-        'userenabled' => ['os', 'word'],
-        'haspassword' => ['os', 'word'],
-        'group' => ['os', 'word'],
-        'nogroup' => ['os', 'word'],
-        'member' => ['os', 'word', 'word'],
-        'notmember' => ['os', 'word', 'word'],
-        'minlength' => ['os', 'num'],
-        'complexity' => ['os', self::SWITCHES],
-        'lockout' => ['os', 'num'],
-        'maxage' => ['os', 'num'],
-        'screenlock' => ['os', 'num'],
-        'device' => ['os', 'word'],
-        'deviceoff' => ['os', 'word'],
-        'driver' => ['os', 'word', 'num'],
-        'image' => ['word'],
-        'backup' => ['label', 'label'],
-        'safebackup' => ['label'],
-    ];
-
     /**
      * The shared data.
      *
@@ -162,7 +98,7 @@ class install {
      * @return string[]
      */
     public static function check_types(): array {
-        return array_keys(self::CHECKS);
+        return install_checks::check_types();
     }
 
     /**
@@ -171,7 +107,7 @@ class install {
      * @param mixed $text
      * @return int|null
      */
-    private static function number($text): ?int {
+    public static function number($text): ?int {
         return is_string($text) && preg_match('/^(0|[1-9][0-9]{0,4})$/D', $text) ? (int) $text : null;
     }
 
@@ -231,7 +167,7 @@ class install {
      * @param string|null $id
      * @return int|null
      */
-    private static function find_disk(array $state, ?string $id): ?int {
+    public static function find_disk(array $state, ?string $id): ?int {
         foreach ($state['disks'] as $d => $disk) {
             if ($disk['id'] === $id) {
                 return $d;
@@ -246,7 +182,7 @@ class install {
      * @param array $disk
      * @return array of start and size
      */
-    private static function gaps(array $disk): array {
+    public static function gaps(array $disk): array {
         $reach = $disk['table'] === 'mbr' ? min($disk['size'], self::data()['mbrLimit']) : $disk['size'];
         $free = [];
         $at = 0;
@@ -1068,7 +1004,7 @@ class install {
      * @param mixed $line
      * @return string[]
      */
-    private static function words($line): array {
+    public static function words($line): array {
         if (!is_string($line) || \core_text::strlen($line) > self::MAX_LINE) {
             return [];
         }
@@ -1227,177 +1163,7 @@ class install {
      * @return array|null type and args
      */
     public static function parse_check(string $line): ?array {
-        $args = self::words($line);
-        $type = array_shift($args);
-        if ($type === null || !isset(self::CHECKS[$type]) || count($args) !== count(self::CHECKS[$type])) {
-            return null;
-        }
-        foreach (self::CHECKS[$type] as $i => $kind) {
-            $value = $args[$i];
-            if (is_array($kind)) {
-                $fits = in_array($value, $kind, true);
-            } else if ($kind === 'num') {
-                $fits = self::number($value) !== null;
-            } else if ($kind === 'os') {
-                $fits = isset(self::data()['systems'][$value]);
-            } else if ($kind === 'disk') {
-                $fits = (bool) preg_match('/^d[1-9]$/D', $value);
-            } else {
-                $fits = \core_text::strlen($value) <= 32;
-            }
-            if (!$fits) {
-                return null;
-            }
-        }
-        return ['type' => $type, 'args' => $args];
-    }
-
-    /**
-     * Whether a state meets an assertion.
-     *
-     * @param array $s
-     * @param string $type
-     * @param string[] $a
-     * @return bool
-     */
-    private static function meets(array $s, string $type, array $a): bool {
-        $parts = [];
-        $systems = [];
-        $labels = [];
-        foreach ($s['disks'] as $disk) {
-            foreach ($disk['parts'] as $part) {
-                $parts[] = $part;
-                $labels[$part['label']] = $part;
-                if ($part['system']) {
-                    $systems[] = ['disk' => $disk['id'], 'part' => $part, 'system' => $part['system']];
-                }
-            }
-        }
-        $d = self::find_disk($s, $a[0] ?? null);
-        $disk = $d === null ? null : $s['disks'][$d];
-        $part = $labels[$a[0] ?? ''] ?? null;
-        // Whether any installed copy of the system named first passes a test.
-        $some = function (callable $test) use ($systems, $a): bool {
-            foreach ($systems as $entry) {
-                if ($entry['system']['os'] === $a[0] && $test($entry)) {
-                    return true;
-                }
-            }
-            return false;
-        };
-        $named = function (array $list, string $key, string $name): ?array {
-            foreach ($list as $item) {
-                if ($item[$key] === $name) {
-                    return $item;
-                }
-            }
-            return null;
-        };
-        $account = fn($e) => $named($e['system']['accounts'], 'name', $a[1]);
-        $device = fn($e) => $named($e['system']['devices'], 'id', $a[1]);
-        $policy = fn($e) => $e['system']['policies'][$type] >= 1 && $e['system']['policies'][$type] <= (int) $a[1];
-        if (isset(self::data()['settings'][$type])) {
-            return $some(fn($e) => $e['system']['settings'][$type] === $a[1]);
-        }
-        switch ($type) {
-            case 'table':
-                return $disk !== null && $disk['table'] === $a[1];
-            case 'partcount':
-                return $disk !== null && count($disk['parts']) === (int) $a[1];
-            case 'haspart':
-                return $disk !== null && (bool) array_filter(
-                    $disk['parts'],
-                    fn($p) => $p['fs'] === $a[1] && $p['size'] >= (int) $a[2]
-                );
-            case 'esp':
-                return $disk !== null && in_array('esp', array_column($disk['parts'], 'fs'), true);
-            case 'swap':
-                return (bool) array_filter($parts, fn($p) => $p['fs'] === 'swap' && $p['size'] >= (int) $a[0]);
-            case 'free':
-                return $disk !== null && array_sum(array_column(self::gaps($disk), 'size')) >= (int) $a[1];
-            case 'fs':
-                return $part !== null && $part['fs'] === $a[1];
-            case 'size':
-                return $part !== null && $part['size'] >= (int) $a[1] && $part['size'] <= (int) $a[2];
-            case 'mounted':
-                return $some(fn($e) => (bool) array_filter(
-                    $e['system']['mounts'],
-                    fn($m) => $m['label'] === $a[1] && $m['point'] === $a[2]
-                ));
-            case 'kept':
-                return $part !== null && $part['data'];
-            case 'gone':
-                return $part === null;
-            case 'installed':
-                return $some(fn() => true);
-            case 'notinstalled':
-                return !$some(fn() => true);
-            case 'oscount':
-                return count($systems) === (int) $a[0];
-            case 'ossize':
-                return $some(fn($e) => $e['part']['size'] >= (int) $a[1]);
-            case 'osdisk':
-                return $some(fn($e) => $e['disk'] === $a[1]);
-            case 'ospart':
-                return $some(fn($e) => $e['part']['label'] === $a[1]);
-            case 'level':
-                return $some(fn($e) => $e['system']['level'] >= (int) $a[1]);
-            case 'bootentry':
-                return $some(fn($e) => in_array($e['part']['label'], $s['boot']['entries'], true));
-            case 'bootdefault':
-                return $some(fn($e) => $s['boot']['default'] === $e['part']['label']);
-            case 'manager':
-                return $s['boot']['manager'] === $a[0];
-            case 'fwmode':
-                return $s['firmware']['mode'] === $a[0];
-            case 'secureboot':
-                return $s['firmware']['secureboot'] === $a[0];
-            case 'bootfirst':
-                return $s['firmware']['bootfirst'] === $a[0];
-            case 'fwversion':
-                return $s['firmware']['version'] >= (int) $a[0];
-            case 'user':
-                return $some(fn($e) => $account($e) !== null);
-            case 'nouser':
-                return $some(fn($e) => $account($e) === null);
-            case 'usertype':
-                return $some(fn($e) => ($account($e)['type'] ?? null) === $a[2]);
-            case 'userdisabled':
-                return $some(fn($e) => ($account($e)['enabled'] ?? null) === false);
-            case 'userenabled':
-                return $some(fn($e) => ($account($e)['enabled'] ?? null) === true);
-            case 'haspassword':
-                return $some(fn($e) => !empty($account($e)['password']));
-            case 'group':
-                return $some(fn($e) => in_array($a[1], $e['system']['groups'], true));
-            case 'nogroup':
-                return $some(fn($e) => !in_array($a[1], $e['system']['groups'], true));
-            case 'member':
-                return $some(fn($e) => in_array($a[2], $account($e)['groups'] ?? [], true));
-            case 'notmember':
-                return $some(fn($e) => $account($e) !== null && !in_array($a[2], $account($e)['groups'], true));
-            case 'minlength':
-                return $some(fn($e) => $e['system']['policies']['length'] >= (int) $a[1]);
-            case 'complexity':
-                return $some(fn($e) => $e['system']['policies']['complexity'] === (int) ($a[1] === 'on'));
-            case 'lockout':
-            case 'maxage':
-            case 'screenlock':
-                return $some($policy);
-            case 'device':
-                return $some(fn($e) => ($device($e)['state'] ?? null) === 'ok');
-            case 'deviceoff':
-                return $some(fn($e) => ($device($e)['state'] ?? null) === 'disabled');
-            case 'driver':
-                return $some(fn($e) => ($device($e)['state'] ?? null) === 'ok' && $device($e)['version'] === (int) $a[2]);
-            case 'image':
-                return in_array($a[0], array_column($s['images'], 'name'), true);
-            case 'backup':
-                return (bool) array_filter($s['backups'], fn($b) => $b['from'] === $a[0] && $b['to'] === $a[1]);
-            case 'safebackup':
-                return (bool) array_filter($s['backups'], fn($b) => $b['from'] === $a[0] && $b['otherDisk']);
-        }
-        return false;
+        return install_checks::parse_check($line);
     }
 
     /**
@@ -1408,12 +1174,7 @@ class install {
      * @return array results, right and total
      */
     public static function evaluate(array $state, array $checks): array {
-        $results = [];
-        foreach (array_slice($checks, 0, self::MAX_CHECKS) as $line) {
-            $check = self::parse_check((string) $line);
-            $results[] = $check !== null && self::meets($state, $check['type'], $check['args']);
-        }
-        return ['results' => $results, 'right' => count(array_filter($results)), 'total' => max(1, count($results))];
+        return install_checks::evaluate($state, $checks);
     }
 
     /**

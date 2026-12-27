@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.2 (2026-12-28)
+
+- Added preset loader and live scenario preview (*Start from preset* / *Load preset* / *Try scenario*) to the question editing form (`templates/preset_tools.mustache`, `amd/src/edit.js` + `edit-lazy.js`).
+- Extracted OS installation assertion evaluator into `classes/local/engine/install_checks.php` matching `filter_archlab`.
+- Added Privacy API and golden vector parity PHPUnit tests (`tests/privacy/provider_test.php`, `tests/fixtures_parity_test.php`).
+
 ## 1.0.1 (2026-12-25)
 
 - Import of Moodle XML: white space between two characters that need escaping (for example a space between `&` and `<`, or a line break between two HTML tags) was lost. The export now writes every field in a `<text>` element. Files of earlier versions can still be imported, without PHP warnings.

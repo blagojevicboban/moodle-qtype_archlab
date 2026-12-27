@@ -38,6 +38,7 @@ class qtype_archlab_edit_form extends question_edit_form {
      * @param MoodleQuickForm $mform
      */
     protected function definition_inner($mform) {
+        global $OUTPUT, $PAGE;
         $mform->addElement('header', 'checkheader', get_string('checkheader', 'qtype_archlab'));
         $mform->setExpanded('checkheader');
         $types = [];
@@ -45,6 +46,14 @@ class qtype_archlab_edit_form extends question_edit_form {
             $types[$type] = get_string('type_' . $type, 'qtype_archlab');
         }
         $mform->addElement('select', 'checktype', get_string('checktype', 'qtype_archlab'), $types);
+        $toolsid = 'qtype-archlab-preset-tools';
+        $mform->addElement(
+            'static',
+            'presettools',
+            get_string('presettools', 'qtype_archlab'),
+            $OUTPUT->render_from_template('qtype_archlab/preset_tools', ['id' => $toolsid])
+        );
+        $PAGE->requires->js_call_amd('qtype_archlab/edit', 'init', [$toolsid]);
         foreach (base::TYPES as $type) {
             $class = get_class(base::create($type));
             foreach ($class::add_elements($mform) as $name) {
