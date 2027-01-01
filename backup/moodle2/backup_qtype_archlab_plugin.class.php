@@ -41,7 +41,7 @@ class backup_qtype_archlab_plugin extends backup_qtype_plugin {
         $pluginwrapper = new backup_nested_element($this->get_recommended_name());
         $plugin->add_child($pluginwrapper);
 
-        $archlab = new backup_nested_element('archlab', ['id'], ['checktype', 'config']);
+        $archlab = new backup_nested_element('archlab', ['id'], ['checktype', 'config', 'aihints']);
         $pluginwrapper->add_child($archlab);
 
         $archlab->set_source_table('qtype_archlab_options', ['questionid' => backup::VAR_PARENTID]);

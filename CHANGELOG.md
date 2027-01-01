@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0 (2027-01-01)
+
+- New option *Lab Tutor hints* of a question: with the plugin `local_labtutor` 0.8.0 or later installed and switched on, students can ask for hints on that question, also in a quiz. Off by default. The option is kept in Moodle XML and in backups.
+
 ## 1.0.2 (2026-12-28)
 
 - Added preset loader and live scenario preview (*Start from preset* / *Load preset* / *Try scenario*) to the question editing form (`templates/preset_tools.mustache`, `amd/src/edit.js` + `edit-lazy.js`).

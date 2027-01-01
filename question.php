@@ -42,6 +42,9 @@ class qtype_archlab_question extends question_graded_automatically {
     /** @var string The definition of the check as JSON. */
     public $config = '{}';
 
+    /** @var int|bool May students ask the Lab Tutor for hints on this question. */
+    public $aihints = 0;
+
     /**
      * The definition of the check.
      *

@@ -24,6 +24,9 @@
 
 defined('MOODLE_INTERNAL') || die();
 
+$string['aihints'] = 'Suggerimenti Lab Tutor';
+$string['aihints_desc'] = 'Consenti agli studenti di chiedere suggerimenti progressivi a Lab Tutor per questa domanda';
+$string['aihints_help'] = 'Quando è attivo e il plugin facoltativo Lab Tutor (local_labtutor) è abilitato sul sito, gli studenti possono chiedere suggerimenti progressivi senza vedere la soluzione.';
 $string['answer_access'] = 'Consentito?';
 $string['answer_assembly'] = 'Assemblato: {$a}';
 $string['answer_base'] = 'Risposta in base {$a}';

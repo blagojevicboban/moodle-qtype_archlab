@@ -24,6 +24,9 @@
 
 defined('MOODLE_INTERNAL') || die();
 
+$string['aihints'] = 'Wskazówki Lab Tutor';
+$string['aihints_desc'] = 'Pozwól studentom prosić Lab Tutor o stopniowe wskazówki w tym pytaniu';
+$string['aihints_help'] = 'Po włączeniu i gdy opcjonalna wtyczka Lab Tutor (local_labtutor) jest aktywna w witrynie, studenci mogą prosić o stopniowe wskazówki bez oglądania rozwiązania.';
 $string['answer_access'] = 'Dozwolone?';
 $string['answer_assembly'] = 'Zmontowano: {$a}';
 $string['answer_base'] = 'Odpowiedź w systemie o podstawie {$a}';

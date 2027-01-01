@@ -60,6 +60,15 @@ class qtype_archlab_edit_form extends question_edit_form {
                 $mform->hideIf($name, 'checktype', 'neq', $type);
             }
         }
+
+        $mform->addElement(
+            'advcheckbox',
+            'aihints',
+            get_string('aihints', 'qtype_archlab'),
+            get_string('aihints_desc', 'qtype_archlab')
+        );
+        $mform->addHelpButton('aihints', 'aihints', 'qtype_archlab');
+        $mform->setDefault('aihints', 0);
     }
 
     /**

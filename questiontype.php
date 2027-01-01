@@ -45,7 +45,7 @@ class qtype_archlab extends question_type {
      * @return array
      */
     public function extra_question_fields(): array {
-        return ['qtype_archlab_options', 'checktype', 'config'];
+        return ['qtype_archlab_options', 'checktype', 'config', 'aihints'];
     }
 
     /**

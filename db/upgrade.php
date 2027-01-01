@@ -30,14 +30,23 @@
  */
 function xmldb_qtype_archlab_upgrade($oldversion) {
     global $DB;
+    $dbman = $DB->get_manager();
 
     if ($oldversion < 2026121101) {
-        $dbman = $DB->get_manager();
         $table = new xmldb_table('qtype_archlab_options');
         if (!$dbman->table_exists($table)) {
             $dbman->install_one_table_from_xmldb_file(__DIR__ . '/install.xml', 'qtype_archlab_options');
         }
         upgrade_plugin_savepoint(true, 2026121101, 'qtype', 'archlab');
+    }
+
+    if ($oldversion < 2027010101) {
+        $table = new xmldb_table('qtype_archlab_options');
+        $field = new xmldb_field('aihints', XMLDB_TYPE_INTEGER, '2', null, XMLDB_NOTNULL, null, '0', 'config');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+        upgrade_plugin_savepoint(true, 2027010101, 'qtype', 'archlab');
     }
 
     return true;
